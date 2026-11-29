@@ -1,0 +1,12 @@
+name = "proxy-probe-cron"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+
+[vars]
+REPO = "CsVeryLoveXieWenLi/my-free-proxy"
+WORKFLOW = "scan.yml"
+BRANCH = "master"
+
+[triggers]
+# 每小时第 5 分钟触发；GitHub 那边有 45 分钟新鲜度守卫，不会重复扫描
+crons = ["5 * * * *"]

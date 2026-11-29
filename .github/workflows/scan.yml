@@ -25,7 +25,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # 外部定时器（Cloudflare Cron / cron-job.org）和 GitHub 自带 schedule 都会触发这里。
+  # 如果 45 分钟内刚扫过就直接跳过，避免两套定时器重复跑。
+  decide:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: data
+          path: data
+
+      - id: check
+        run: |
+          if [ -f data/meta.json ]; then
+            gen=$(jq -r '.generated // 0' data/meta.json)
+            age=$(( $(date +%s) - gen ))
+            echo "last scan: ${age}s ago"
+            if [ "${age}" -lt 2700 ]; then
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              echo "fresh enough, skipping"
+              exit 0
+            fi
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
   scan:
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
