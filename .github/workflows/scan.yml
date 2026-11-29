@@ -1,0 +1,92 @@
+name: scan
+
+on:
+  schedule:
+    # 每 6 小时一次，错开整点减少排队延迟
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "只测前 N 个候选（0 = 全部，调试用）"
+        required: false
+        default: "0"
+      probe_concurrency:
+        description: "完整探测并发"
+        required: false
+        default: "400"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Restore previous state
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: data
+          path: data
+
+      - name: Scan
+        env:
+          LIMIT: ${{ inputs.limit }}
+          PROBE_CONCURRENCY: ${{ inputs.probe_concurrency }}
+        run: |
+          mkdir -p data
+          ./target/release/proxy-probe \
+            --out data \
+            --state data/state.jsonl \
+            --limit "${LIMIT:-0}" \
+            --concurrency 2000 \
+            --probe-concurrency "${PROBE_CONCURRENCY:-400}"
+
+      - name: Publish data branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd data
+          if [ ! -d .git ]; then git init -q; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          # 每次都是全新的孤儿分支：data 分支永远只有 1 个 commit，仓库不会膨胀
+          git symbolic-ref HEAD "refs/heads/publish-${GITHUB_RUN_ID}"
+          git commit -q -m "data: $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:data
+
+      - name: Assemble site
+        run: |
+          mkdir -p site/data
+          cp -r web/. site/
+          cp data/index.json site/data/index.json
+          cp data/meta.json site/data/meta.json
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: scan
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

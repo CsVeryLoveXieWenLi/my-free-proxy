@@ -1,0 +1,84 @@
+# 上游代理列表。全部按行解析，自动兼容 ip:port / http://ip:port / ip:port,CC 等格式。
+# 新增源只需要在下面追加一段 [[source]]，name 只用于统计展示。
+
+[[source]]
+name = "TheSpeedX/http"
+url = "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt"
+
+[[source]]
+name = "monosans/http"
+url = "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt"
+
+[[source]]
+name = "Anonym0usWork1221/http"
+url = "https://raw.githubusercontent.com/Anonym0usWork1221/Free-Proxies/main/proxy_files/http_proxies.txt"
+
+[[source]]
+name = "zevtyardt/http"
+url = "https://raw.githubusercontent.com/zevtyardt/proxy-list/main/http.txt"
+
+[[source]]
+name = "rdavydov/http"
+url = "https://raw.githubusercontent.com/rdavydov/proxy-list/main/proxies/http.txt"
+
+[[source]]
+name = "B4RC0DE-TM/http"
+url = "https://raw.githubusercontent.com/B4RC0DE-TM/proxy-list/main/HTTP.txt"
+
+[[source]]
+name = "clarketm/raw"
+url = "https://raw.githubusercontent.com/clarketm/proxy-list/master/proxy-list-raw.txt"
+
+[[source]]
+name = "ShiftyTR/http"
+url = "https://raw.githubusercontent.com/ShiftyTR/Proxy-List/master/http.txt"
+
+[[source]]
+name = "roosterkid/https"
+url = "https://raw.githubusercontent.com/roosterkid/openproxylist/main/HTTPS_RAW.txt"
+
+[[source]]
+name = "proxifly/http"
+url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt"
+
+# 带 geolocation 的 JSON，能白拿国家代码
+[[source]]
+name = "proxifly/all-json"
+url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/all/data.json"
+format = "proxifly"
+
+[[source]]
+name = "zloi-user/http"
+url = "https://raw.githubusercontent.com/zloi-user/hideip.me/main/http.txt"
+
+[[source]]
+name = "mmpx12/http"
+url = "https://raw.githubusercontent.com/mmpx12/proxy-list/master/http.txt"
+
+[[source]]
+name = "vakhov/fresh"
+url = "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/http.txt"
+
+[[source]]
+name = "ALIILAPRO/http"
+url = "https://raw.githubusercontent.com/ALIILAPRO/Proxy/main/http.txt"
+
+[[source]]
+name = "prxchk/http"
+url = "https://raw.githubusercontent.com/prxchk/proxy-list/main/http.txt"
+
+[[source]]
+name = "ErcinDedeoglu/http"
+url = "https://raw.githubusercontent.com/ErcinDedeoglu/proxies/main/proxies/http.txt"
+
+[[source]]
+name = "jetkai/http"
+url = "https://raw.githubusercontent.com/jetkai/proxy-list/main/online-proxies/txt/proxies-http.txt"
+
+[[source]]
+name = "MuRongPIG/http"
+url = "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/http.txt"
+
+[[source]]
+name = "proxy-list.download/http"
+url = "https://www.proxy-list.download/api/v1/get?type=http"

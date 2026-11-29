@@ -1,0 +1,8 @@
+/target
+/site
+/data
+/state.jsonl
+/out
+/out2
+*.log
+*.tmp
