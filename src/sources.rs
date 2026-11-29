@@ -160,7 +160,7 @@ fn parse_proxifly_json(body: &str) -> Vec<(Key, Option<String>)> {
             let country = entry
                 .geolocation
                 .and_then(|geo| geo.country)
-                .filter(|c| !c.is_empty());
+                .and_then(|c| crate::country::normalize(&c));
             Some((Key::new(ip.to_string(), entry.port, protocol, None), country))
         })
         .collect()
@@ -266,12 +266,10 @@ fn country_hint(tail: &str) -> Option<String> {
     let acceptable = text.chars().all(|c| {
         c.is_ascii_alphabetic() || matches!(c, ' ' | '-' | '.' | '(' | ')' | ',' | '\'' | '/')
     });
-    let has_alpha = text.chars().any(|c| c.is_ascii_alphabetic());
-    if acceptable && has_alpha {
-        Some(text.to_string())
-    } else {
-        None
+    if !acceptable {
+        return None;
     }
+    crate::country::normalize(text)
 }
 
 fn is_public(ip: &IpAddr) -> bool {
@@ -339,7 +337,8 @@ mod tests {
     fn country_suffix_is_kept() {
         let parsed = parse_lines("1.2.3.4:8080:Libya", "http");
         assert_eq!(parsed.len(), 1);
-        assert_eq!(parsed[0].1.as_deref(), Some("Libya"));
+        // 上游给的是国名，统一成 ISO 代码
+        assert_eq!(parsed[0].1.as_deref(), Some("LY"));
     }
 
     #[test]

@@ -7,7 +7,7 @@
 
 **在线筛选页：<https://csverylovexiewenli.github.io/my-free-proxy/>** · 数据直链：`https://raw.githubusercontent.com/CsVeryLoveXieWenLi/my-free-proxy/data/proxies.txt`
 
-全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 每 6 小时拉取 49 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
+全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 每小时拉取 49 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
 
 ## 支持范围
 
@@ -101,7 +101,10 @@ https://cdn.jsdelivr.net/gh/<user>/<repo>@data/proxies.csv
 - **站点矩阵**：每个站点一列显示延时，筛选时可勾选「必须连通」并填该站点延时上限，任意组合（AND）。
 - **更多筛选**：协议多选、匿名等级、国家、延时上限、存活率、存活天数、站点数、双栈、关键字（IP/出口/认证）。
 - **表头点击排序**，包括按任一站点延时排序。
-- **虚拟滚动**：只渲染可视区的行，几千条也不卡；筛选结果可变现为 txt/csv/json 或直接复制。
+- **整屏布局**：页面本身不滚动，只有表格内部滚动；表格区域自动占满剩余高度。
+- **虚拟滚动**：只渲染可视区的行，几千条也不卡；筛选结果可导出 txt/csv/json 或直接复制。
+- **亮/暗主题**：右上角一键切换，首次跟随系统，选择记在 localStorage，也能用 `?theme=light` 分享。
+- **移动端**：窄屏自动切换成卡片列表（地址 / 协议 / 匿名 / 国家 / 站点延时 / 评分），工具栏改为可横滑的 chip。
 - 筛选条件写进 URL，可直接分享；`/` 聚焦搜索，`Esc` 重置。
 
 ## 本地运行
@@ -143,7 +146,7 @@ python -m http.server -d site 8080
 2. **Settings → Pages → Source 选「GitHub Actions」**（不是 branch）。
 3. **Settings → Actions → General → Workflow permissions 选「Read and write permissions」**。
 4. 手动跑一次 `scan`（Actions → scan → Run workflow），确认 `data` 分支和 Pages 都出来了。
-5. 之后 `cron: "23 */6 * * *"` 自动执行。
+5. 之后 `cron: "23 * * * *"` 每小时自动执行（UTC，即北京时间每小时的第 23 分，可能延迟几分钟）。
 
 ## 为什么是两阶段
 
@@ -163,7 +166,7 @@ python -m http.server -d site 8080
 2. **匿名判定依赖公开回显端点**（httpbin.org，备用 echo.free.beeceptor.com）。httpbingo.org **不能用**：它前面挂着 fly.io 边缘代理，会给每个请求注入 `Via`/`X-Forwarded-For`，拿它判匿名会把所有代理误判成 transparent。大量代理对非特定域名直接返回 403/409，能拿到回显的样本很少，其余记 `unknown`。
 3. **内容真实性只能发现「明显的」劫持**。能正常返回但不老实的代理检测不出来。
 4. 实测约 2% 的 TCP 存活代理能通过严格内容校验，其中多数只通 1~3 个站点——这就是免费代理的真实水平。
-5. 上游附带的国家（proxifly 的 ISO 代码）是白拿的提示，未经校验，覆盖不全。
+5. 上游附带的国家是白拿的提示，已统一成两位 ISO 代码（`Libya` → `LY`），但未经校验、覆盖不全。
 6. 免费列表里带认证的条目很少，实测样本里经常是 0；功能有，数据看运气。
 7. 首次运行时存活率只有一次采样，页面显示「新」，跑几轮后才有意义。
 

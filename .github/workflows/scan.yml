@@ -2,8 +2,8 @@ name: scan
 
 on:
   schedule:
-    # 每 6 小时一次，错开整点减少排队延迟
-    - cron: "23 */6 * * *"
+    # 每小时一次，错开整点减少排队延迟
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       limit:
