@@ -99,7 +99,7 @@ struct Args {
     #[arg(long, default_value_t = 3000)]
     tcp_timeout_ms: u64,
     /// 单轮最多探测多少个候选
-    #[arg(long, default_value_t = 60000)]
+    #[arg(long, default_value_t = 240000)]
     max_candidates: usize,
     /// 单个上游源最多采纳多少条（几 MB 的大列表动辄 20 万行）
     #[arg(long, default_value_t = 300000)]
