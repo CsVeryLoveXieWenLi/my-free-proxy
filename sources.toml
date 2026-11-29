@@ -121,6 +121,18 @@ name = "proxyscrape/http"
 url = "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=10000&country=all"
 
 [[source]]
+name = "VPSLab/http"
+url = "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/http_all.txt"
+
+[[source]]
+name = "Argh94/http"
+url = "https://raw.githubusercontent.com/Argh94/Proxy-List/main/HTTP.txt"
+
+[[source]]
+name = "Vann-Dev/http"
+url = "https://raw.githubusercontent.com/Vann-Dev/proxy-list/main/proxies/http.txt"
+
+[[source]]
 name = "proxy-list.download/http"
 url = "https://www.proxy-list.download/api/v1/get?type=http"
 
@@ -228,6 +240,21 @@ url = "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks4&ti
 protocol = "socks4"
 
 [[source]]
+name = "VPSLab/socks4"
+url = "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/socks4_all.txt"
+protocol = "socks4"
+
+[[source]]
+name = "Argh94/socks4"
+url = "https://raw.githubusercontent.com/Argh94/Proxy-List/main/SOCKS4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "Vann-Dev/socks4"
+url = "https://raw.githubusercontent.com/Vann-Dev/proxy-list/main/proxies/socks4.txt"
+protocol = "socks4"
+
+[[source]]
 name = "jetkai/socks4"
 url = "https://raw.githubusercontent.com/jetkai/proxy-list/main/online-proxies/txt/proxies-socks4.txt"
 protocol = "socks4"
@@ -327,6 +354,21 @@ protocol = "socks5"
 [[source]]
 name = "proxyscrape/socks5"
 url = "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks5&timeout=10000&country=all"
+protocol = "socks5"
+
+[[source]]
+name = "VPSLab/socks5"
+url = "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/socks5_all.txt"
+protocol = "socks5"
+
+[[source]]
+name = "Argh94/socks5"
+url = "https://raw.githubusercontent.com/Argh94/Proxy-List/main/SOCKS5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "Vann-Dev/socks5"
+url = "https://raw.githubusercontent.com/Vann-Dev/proxy-list/main/proxies/socks5.txt"
 protocol = "socks5"
 
 [[source]]

@@ -36,8 +36,8 @@ struct Args {
     /// 单轮最多探测多少个候选
     #[arg(long, default_value_t = 60000)]
     max_candidates: usize,
-    /// 单个上游源最多采纳多少条
-    #[arg(long, default_value_t = 25000)]
+    /// 单个上游源最多采纳多少条（几 MB 的大列表动辄 20 万行）
+    #[arg(long, default_value_t = 300000)]
     per_source_cap: usize,
     /// 只测前 N 个候选（0 = 全部，调试用）
     #[arg(long, default_value_t = 0)]
@@ -57,43 +57,45 @@ fn now() -> i64 {
         .as_secs() as i64
 }
 
-/// 候选选择：优先"当前存活"和"历史存活过"的，剩余名额对新增地址等距采样，
+/// 候选选择：优先「当前存活」和「历史存活过」的，剩余名额对新增地址等距采样，
 /// 避免大量垃圾源把每次运行的时间预算吃光。
-fn select_candidates(mut pool: Vec<Key>, state: &state::State, cap: usize) -> Vec<Key> {
-    let priority = |key: &Key| -> u8 {
-        match state.map.get(key) {
-            Some(rec) => {
-                if rec.probe.as_ref().map(|p| p.alive).unwrap_or(false) {
-                    0
-                } else if rec.ok > 0 {
-                    1
-                } else {
-                    2
-                }
-            }
-            None => 2,
-        }
-    };
-
-    pool.sort_by(|a, b| a.wire().cmp(&b.wire()));
-    pool.sort_by_key(priority);
-    let head = pool.iter().take_while(|key| priority(key) < 2).count();
-
+///
+/// 上游到百万级时，这里不能再用 sort（每元素都要分配字符串）或复制 HashSet，
+/// 直接一次分区即可，O(n)。
+fn select_candidates(pool: Vec<Key>, state: &state::State, cap: usize) -> Vec<Key> {
     if pool.len() <= cap {
         return pool;
     }
 
-    let mut selected: Vec<Key> = pool[..head.min(cap)].to_vec();
-    let rest = &pool[head..];
+    let mut live: Vec<Key> = Vec::new();
+    let mut known: Vec<Key> = Vec::new();
+    let mut fresh: Vec<Key> = Vec::new();
+
+    for key in pool {
+        match state.map.get(&key) {
+            Some(rec) if rec.probe.as_ref().map(|p| p.alive).unwrap_or(false) => live.push(key),
+            Some(rec) if rec.ok > 0 => known.push(key),
+            _ => fresh.push(key),
+        }
+    }
+
+    let mut selected: Vec<Key> = Vec::with_capacity(cap);
+    for key in live.into_iter().chain(known) {
+        if selected.len() >= cap {
+            break;
+        }
+        selected.push(key);
+    }
+
     let need = cap - selected.len();
-    if rest.len() <= need {
-        selected.extend_from_slice(rest);
+    if fresh.len() <= need {
+        selected.extend(fresh);
         return selected;
     }
 
-    let step = rest.len() as f64 / need as f64;
+    let step = fresh.len() as f64 / need as f64;
     for i in 0..need {
-        selected.push(rest[(i as f64 * step) as usize].clone());
+        selected.push(fresh[(i as f64 * step) as usize].clone());
     }
     selected
 }
@@ -115,8 +117,12 @@ async fn main() -> Result<()> {
 
     let cfgs = sources::load_config(&args.sources)?;
     eprintln!("fetching {} sources...", cfgs.len());
-    let fetched = sources::fetch_all(&cfgs, args.source_concurrency, args.per_source_cap).await;
-    for stat in &fetched.stats {
+    let sources::FetchResult {
+        proxies,
+        countries,
+        stats,
+    } = sources::fetch_all(&cfgs, args.source_concurrency, args.per_source_cap).await;
+    for stat in &stats {
         match &stat.error {
             Some(err) => eprintln!("  [fail] {:<26} {err}", stat.name),
             None => eprintln!("  [ok]   {:<26} {}", stat.name, stat.count),
@@ -126,13 +132,19 @@ async fn main() -> Result<()> {
     let now_ts = now();
     let grace = args.grace_days * 86_400;
 
-    let mut pool: Vec<Key> = fetched.proxies.iter().cloned().collect();
-    let known: std::collections::HashSet<Key> = pool.iter().cloned().collect();
-    for (key, rec) in state.map.iter() {
-        if !known.contains(key) && now_ts - rec.last_seen <= grace {
-            pool.push(key.clone());
-        }
-    }
+    // 上游已经不再列出、但仍在宽限期内的老代理继续跟踪
+    let extra: Vec<Key> = state
+        .map
+        .iter()
+        .filter(|(key, rec)| now_ts - rec.last_seen <= grace && !proxies.contains(*key))
+        .map(|(key, _)| key.clone())
+        .collect();
+
+    // 百万级上游时这里不能 clone：直接把集合搬进 Vec
+    let upstream_total = proxies.len();
+    let mut pool: Vec<Key> = Vec::with_capacity(upstream_total + extra.len());
+    pool.extend(proxies);
+    pool.extend(extra);
 
     let cap = if args.limit > 0 {
         args.limit
@@ -148,13 +160,13 @@ async fn main() -> Result<()> {
             ..Default::default()
         });
         if rec.country.is_none() {
-            rec.country = fetched.countries.get(key).cloned();
+            rec.country = countries.get(key).cloned();
         }
     }
 
     eprintln!(
         "upstream unique: {}, candidates: {} (cap {cap})",
-        fetched.proxies.len(),
+        upstream_total,
         candidates.len()
     );
 
@@ -189,7 +201,7 @@ async fn main() -> Result<()> {
     let meta = export::Meta {
         generated: now(),
         duration_secs: started.elapsed().as_secs(),
-        upstream_unique: fetched.proxies.len(),
+        upstream_unique: upstream_total,
         candidates: candidates.len(),
         tcp_alive: alive_tcp.len(),
         alive: rows.len(),
@@ -203,8 +215,7 @@ async fn main() -> Result<()> {
                 },
             })
             .collect(),
-        sources: fetched
-            .stats
+        sources: stats
             .iter()
             .map(|s| export::SourceMeta {
                 name: s.name.clone(),

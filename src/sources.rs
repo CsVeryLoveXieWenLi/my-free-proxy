@@ -63,7 +63,7 @@ pub fn load_config(path: &str) -> Result<Vec<SourceCfg>> {
 
 pub async fn fetch_all(cfgs: &[SourceCfg], concurrency: usize, per_source_cap: usize) -> FetchResult {
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(120))
+        .timeout(Duration::from_secs(300))
         .connect_timeout(Duration::from_secs(10))
         // 大列表走 CDN 压缩时偶发解码失败（body decode error），直接拿原文最稳
         .no_gzip()
@@ -112,7 +112,7 @@ async fn fetch_one(
     let default_protocol = normalize_protocol(cfg.protocol.as_deref().unwrap_or("http"));
     let mut last_error = String::from("unknown");
 
-    for attempt in 0..2 {
+    for attempt in 0..3 {
         let outcome = match client.get(&cfg.url).send().await {
             Ok(resp) if resp.status().is_success() => match resp.text().await {
                 Ok(body) => Ok(body),
@@ -141,8 +141,9 @@ async fn fetch_one(
             }
             Err(err) => {
                 last_error = err;
-                if attempt == 0 {
-                    tokio::time::sleep(Duration::from_millis(800)).await;
+                // 几 MB 的列表在慢链路上很容易被掐断，退避重试两次
+                if attempt < 2 {
+                    tokio::time::sleep(Duration::from_millis(if attempt == 0 { 800 } else { 2500 })).await;
                 }
             }
         }
