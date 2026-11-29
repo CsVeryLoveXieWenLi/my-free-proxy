@@ -61,11 +61,16 @@ pub fn load_config(path: &str) -> Result<Vec<SourceCfg>> {
     Ok(parsed.source)
 }
 
-pub async fn fetch_all(cfgs: &[SourceCfg], concurrency: usize, per_source_cap: usize) -> FetchResult {
+pub async fn fetch_all(
+    cfgs: &[SourceCfg],
+    concurrency: usize,
+    per_source_cap: usize,
+    max_upstream: usize,
+) -> FetchResult {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(300))
         .connect_timeout(Duration::from_secs(10))
-        // 大列表走 CDN 压缩时偶发解码失败（body decode error），直接拿原文最稳
+        // 大列表走 CDN 压缩时偶发解码失败，直接拿原文最稳
         .no_gzip()
         .no_brotli()
         .no_deflate()
@@ -73,27 +78,32 @@ pub async fn fetch_all(cfgs: &[SourceCfg], concurrency: usize, per_source_cap: u
         .build()
         .expect("build source client");
 
-    let results = futures::stream::iter(
+    let mut proxies: BTreeSet<Key> = BTreeSet::new();
+    let mut countries: HashMap<Key, String> = HashMap::new();
+    let mut stats: Vec<SourceStat> = Vec::with_capacity(cfgs.len());
+
+    // 边下边并：池子到了上限就停止插入，内存和后续处理都不会被撑爆
+    let mut stream = futures::stream::iter(
         cfgs.iter()
             .map(|cfg| fetch_one(&client, cfg, per_source_cap)),
     )
-    .buffer_unordered(concurrency.max(1))
-    .collect::<Vec<_>>()
-    .await;
+    .buffer_unordered(concurrency.max(1));
 
-    let mut proxies = BTreeSet::new();
-    let mut countries: HashMap<Key, String> = HashMap::new();
-    let mut stats = Vec::new();
-
-    for (stat, parsed) in results {
-        for (key, country) in parsed {
-            if let Some(c) = country {
-                countries.entry(key.clone()).or_insert(c);
+    while let Some((stat, parsed)) = stream.next().await {
+        if proxies.len() < max_upstream {
+            for (key, country) in parsed {
+                if proxies.len() >= max_upstream {
+                    break;
+                }
+                if let Some(c) = country {
+                    countries.entry(key.clone()).or_insert(c);
+                }
+                proxies.insert(key);
             }
-            proxies.insert(key);
         }
         stats.push(stat);
     }
+
     stats.sort_by(|a, b| b.count.cmp(&a.count));
 
     FetchResult {
@@ -125,12 +135,9 @@ async fn fetch_one(
         match outcome {
             Ok(body) => {
                 let parsed: Vec<_> = match cfg.format.as_deref() {
-                    Some("proxifly") => parse_proxifly_json(&body),
-                    _ => parse_lines(&body, &default_protocol),
-                }
-                .into_iter()
-                .take(per_source_cap)
-                .collect();
+                    Some("proxifly") => parse_proxifly_json(&body, per_source_cap),
+                    _ => parse_lines(&body, &default_protocol, per_source_cap),
+                };
                 let stat = SourceStat {
                     name: cfg.name.clone(),
                     url: cfg.url.clone(),
@@ -171,12 +178,13 @@ pub fn normalize_protocol(raw: &str) -> String {
     .to_string()
 }
 
-fn parse_proxifly_json(body: &str) -> Vec<(Key, Option<String>)> {
+fn parse_proxifly_json(body: &str, cap: usize) -> Vec<(Key, Option<String>)> {
     let Ok(items) = serde_json::from_str::<Vec<ProxiflyEntry>>(body) else {
         return Vec::new();
     };
     items
         .into_iter()
+        .take(cap)
         .filter_map(|entry| {
             let ip: IpAddr = entry.ip.parse().ok()?;
             if entry.port == 0 || !is_public(&ip) {
@@ -193,10 +201,17 @@ fn parse_proxifly_json(body: &str) -> Vec<(Key, Option<String>)> {
 }
 
 /// 逐行解析：吃掉 scheme、注释、CSV 尾巴，只保留合法的公网 ip:port。
-pub fn parse_lines(body: &str, default_protocol: &str) -> Vec<(Key, Option<String>)> {
-    body.lines()
-        .filter_map(|line| parse_one(line, default_protocol))
-        .collect()
+pub fn parse_lines(body: &str, default_protocol: &str, cap: usize) -> Vec<(Key, Option<String>)> {
+    let mut out = Vec::new();
+    for line in body.lines() {
+        if out.len() >= cap {
+            break;
+        }
+        if let Some(item) = parse_one(line, default_protocol) {
+            out.push(item);
+        }
+    }
+    out
 }
 
 fn split_scheme(token: &str) -> (Option<&str>, &str) {
@@ -230,6 +245,8 @@ fn parse_one(raw: &str, default_protocol: &str) -> Option<(Key, Option<String>)>
 
     let (scheme, token) = split_scheme(token);
     let token = token.trim_matches('/');
+    // 有些列表写成 http://ip:port#标签，片段不属于地址
+    let token = token.split('#').next().unwrap_or(token);
     // 支持 user:pass@ip:port
     let (auth, host_port) = split_auth(token);
 
@@ -327,7 +344,7 @@ mod tests {
     use super::*;
 
     fn first(line: &str, default: &str) -> Option<Key> {
-        parse_lines(line, default).into_iter().next().map(|(k, _)| k)
+        parse_lines(line, default, usize::MAX).into_iter().next().map(|(k, _)| k)
     }
 
     #[test]
@@ -361,7 +378,7 @@ mod tests {
 
     #[test]
     fn country_suffix_is_kept() {
-        let parsed = parse_lines("1.2.3.4:8080:Libya", "http");
+        let parsed = parse_lines("1.2.3.4:8080:Libya", "http", usize::MAX);
         assert_eq!(parsed.len(), 1);
         // 上游给的是国名，统一成 ISO 代码
         assert_eq!(parsed[0].1.as_deref(), Some("LY"));
@@ -372,6 +389,7 @@ mod tests {
         let parsed = parse_lines(
             "127.0.0.1:80\n0.0.0.0:80\n10.1.1.1:3128\n# comment\nnonsense\n",
             "http",
+            usize::MAX,
         );
         assert!(parsed.is_empty());
     }
@@ -380,6 +398,14 @@ mod tests {
     fn ipv6_bracket_form() {
         let k = first("[2001:db8::1]:8080", "http").unwrap();
         assert_eq!(k.ip, "2001:db8::1");
+    }
+
+    #[test]
+    fn url_fragment_is_ignored() {
+        let k = first("http://1.2.3.4:80#%5BOpenRay%5D%20tag", "http").unwrap();
+        assert_eq!(k.ip, "1.2.3.4");
+        assert_eq!(k.port, 80);
+        assert_eq!(k.protocol, "http");
     }
 
     #[test]

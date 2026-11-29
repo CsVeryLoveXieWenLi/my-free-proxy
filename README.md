@@ -7,7 +7,7 @@
 
 **在线筛选页：<https://csverylovexiewenli.github.io/my-free-proxy/>** · 数据直链：`https://raw.githubusercontent.com/CsVeryLoveXieWenLi/my-free-proxy/data/proxies.txt`
 
-全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 每小时拉取 78 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
+全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 每小时拉取 84 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
 
 ## 支持范围
 
@@ -129,6 +129,7 @@ cargo test --release          # 解析器单测
 | `--tcp-timeout-ms` | 3000 | TCP 超时 |
 | `--max-candidates` | 60000 | 单轮候选上限（超出则对新增地址等距采样） |
 | `--per-source-cap` | 300000 | 单个源最多采纳条数（几 MB 的大列表动辄 20 万行） |
+| `--max-upstream` | 1000000 | 上游去重后的池子上限（控制内存；到顶后停止并入） |
 | `--grace-days` | 6 | 代理从上游消失后仍继续跟踪的天数 |
 | `--limit` | 0 | 硬性限制候选数（调试用） |
 

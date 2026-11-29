@@ -39,6 +39,9 @@ struct Args {
     /// 单个上游源最多采纳多少条（几 MB 的大列表动辄 20 万行）
     #[arg(long, default_value_t = 300000)]
     per_source_cap: usize,
+    /// 上游去重后的总池子上限，超过就不再并入（控制内存）
+    #[arg(long, default_value_t = 1000000)]
+    max_upstream: usize,
     /// 只测前 N 个候选（0 = 全部，调试用）
     #[arg(long, default_value_t = 0)]
     limit: usize,
@@ -121,7 +124,13 @@ async fn main() -> Result<()> {
         proxies,
         countries,
         stats,
-    } = sources::fetch_all(&cfgs, args.source_concurrency, args.per_source_cap).await;
+    } = sources::fetch_all(
+        &cfgs,
+        args.source_concurrency,
+        args.per_source_cap,
+        args.max_upstream,
+    )
+    .await;
     for stat in &stats {
         match &stat.error {
             Some(err) => eprintln!("  [fail] {:<26} {err}", stat.name),

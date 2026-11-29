@@ -133,6 +133,30 @@ name = "Vann-Dev/http"
 url = "https://raw.githubusercontent.com/Vann-Dev/proxy-list/main/proxies/http.txt"
 
 [[source]]
+name = "nikita29a/mirror-1"
+url = "https://raw.githubusercontent.com/nikita29a/FreeProxyList/main/mirror/1.txt"
+
+[[source]]
+name = "nikita29a/mirror-2"
+url = "https://raw.githubusercontent.com/nikita29a/FreeProxyList/main/mirror/2.txt"
+
+[[source]]
+name = "nikita29a/mirror-3"
+url = "https://raw.githubusercontent.com/nikita29a/FreeProxyList/main/mirror/3.txt"
+
+[[source]]
+name = "nikita29a/mirror-10"
+url = "https://raw.githubusercontent.com/nikita29a/FreeProxyList/main/mirror/10.txt"
+
+[[source]]
+name = "nikita29a/mirror-20"
+url = "https://raw.githubusercontent.com/nikita29a/FreeProxyList/main/mirror/20.txt"
+
+[[source]]
+name = "nikita29a/mirror-26"
+url = "https://raw.githubusercontent.com/nikita29a/FreeProxyList/main/mirror/26.txt"
+
+[[source]]
 name = "proxy-list.download/http"
 url = "https://www.proxy-list.download/api/v1/get?type=http"
 
