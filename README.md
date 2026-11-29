@@ -1,5 +1,12 @@
 # proxy-probe
 
+[![scan](https://github.com/CsVeryLoveXieWenLi/my-free-proxy/actions/workflows/scan.yml/badge.svg?branch=master)](https://github.com/CsVeryLoveXieWenLi/my-free-proxy/actions/workflows/scan.yml)
+[![proxies](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FCsVeryLoveXieWenLi%2Fmy-free-proxy%2Fdata%2Findex.json&query=%24.count&label=proxies&suffix=%20alive&color=58a6ff&cacheSeconds=1800)](https://csverylovexiewenli.github.io/my-free-proxy/)
+[![online](https://img.shields.io/badge/site-online-3fb950)](https://csverylovexiewenli.github.io/my-free-proxy/)
+[![data](https://img.shields.io/badge/raw-txt%20%7C%20csv%20%7C%20json%20%7C%20db-6b7280)](https://github.com/CsVeryLoveXieWenLi/my-free-proxy/tree/data)
+
+**在线筛选页：<https://csverylovexiewenli.github.io/my-free-proxy/>** · 数据直链：`https://raw.githubusercontent.com/CsVeryLoveXieWenLi/my-free-proxy/data/proxies.txt`
+
 全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 每 6 小时拉取 49 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
 
 ## 支持范围
