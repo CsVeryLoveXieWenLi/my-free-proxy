@@ -50,7 +50,14 @@ impl State {
             if line.trim().is_empty() {
                 continue;
             }
-            if let Ok(stored) = serde_json::from_str::<StoredLine>(&line) {
+            if let Ok(mut stored) = serde_json::from_str::<StoredLine>(&line) {
+                // 站点集合变过（比如新增了 judge）时，旧记录里的站点结果对不上，
+                // 直接丢掉探测详情、只保留历史计数，下一轮重新测。
+                if let Some(probe) = &stored.rec.probe {
+                    if probe.sites.len() != crate::probe::SITES.len() {
+                        stored.rec.probe = None;
+                    }
+                }
                 if let Some(key) = Key::parse(&stored.k) {
                     state.map.insert(key, stored.rec);
                 }
