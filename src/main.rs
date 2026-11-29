@@ -1,3 +1,68 @@
+/// FNV-1a：把地址和种子混成一个稳定的排序键，用来做「每轮不同」的随机采样。
+fn sample_rank(key: &Key, seed: u64) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ seed;
+    for byte in key.ip.as_bytes() {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x100_0000_01b3);
+    }
+    hash ^= key.port as u64;
+    hash = hash.wrapping_mul(0x100_0000_01b3);
+    for byte in key.protocol.as_bytes() {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x100_0000_01b3);
+    }
+    hash
+}
+
+/// 候选选择：优先「当前存活」和「历史存活过」的，剩余名额从新增地址里**随机**取，
+/// 避免每轮都抽到同一批长尾（等距采样在排序固定的集合上等于每轮抽同一片）。
+fn select_candidates(pool: Vec<Key>, state: &state::State, cap: usize, seed: u64) -> Vec<Key> {
+    if pool.len() <= cap {
+        return pool;
+    }
+
+    let mut live: Vec<Key> = Vec::new();
+    let mut known: Vec<Key> = Vec::new();
+    let mut fresh: Vec<Key> = Vec::new();
+
+    for key in pool {
+        match state.map.get(&key) {
+            Some(rec) if rec.probe.as_ref().map(|p| p.alive).unwrap_or(false) => live.push(key),
+            Some(rec) if rec.ok > 0 => known.push(key),
+            _ => fresh.push(key),
+        }
+    }
+
+    let mut selected: Vec<Key> = Vec::with_capacity(cap);
+    for key in live.into_iter().chain(known) {
+        if selected.len() >= cap {
+            break;
+        }
+        selected.push(key);
+    }
+
+    let need = cap.saturating_sub(selected.len());
+    if fresh.len() <= need {
+        selected.extend(fresh);
+        return selected;
+    }
+
+    eprintln!(
+        "sampling: {} fresh in pool, taking {} (seed {})",
+        fresh.len(),
+        need,
+        seed
+    );
+
+    let mut ranked: Vec<(u64, Key)> = fresh
+        .into_iter()
+        .map(|key| (sample_rank(&key, seed), key))
+        .collect();
+    ranked.sort_unstable_by_key(|(rank, _)| *rank);
+    selected.extend(ranked.into_iter().take(need).map(|(_, key)| key));
+    selected
+}
+
 mod country;
 mod export;
 mod model;
@@ -42,6 +107,9 @@ struct Args {
     /// 上游去重后的总池子上限，超过就不再并入（控制内存）
     #[arg(long, default_value_t = 1000000)]
     max_upstream: usize,
+    /// 随机采样种子，默认取当前小时（同一小时内结果可复现）
+    #[arg(long, default_value_t = 0)]
+    sample_seed: u64,
     /// 只测前 N 个候选（0 = 全部，调试用）
     #[arg(long, default_value_t = 0)]
     limit: usize,
@@ -58,49 +126,6 @@ fn now() -> i64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs() as i64
-}
-
-/// 候选选择：优先「当前存活」和「历史存活过」的，剩余名额对新增地址等距采样，
-/// 避免大量垃圾源把每次运行的时间预算吃光。
-///
-/// 上游到百万级时，这里不能再用 sort（每元素都要分配字符串）或复制 HashSet，
-/// 直接一次分区即可，O(n)。
-fn select_candidates(pool: Vec<Key>, state: &state::State, cap: usize) -> Vec<Key> {
-    if pool.len() <= cap {
-        return pool;
-    }
-
-    let mut live: Vec<Key> = Vec::new();
-    let mut known: Vec<Key> = Vec::new();
-    let mut fresh: Vec<Key> = Vec::new();
-
-    for key in pool {
-        match state.map.get(&key) {
-            Some(rec) if rec.probe.as_ref().map(|p| p.alive).unwrap_or(false) => live.push(key),
-            Some(rec) if rec.ok > 0 => known.push(key),
-            _ => fresh.push(key),
-        }
-    }
-
-    let mut selected: Vec<Key> = Vec::with_capacity(cap);
-    for key in live.into_iter().chain(known) {
-        if selected.len() >= cap {
-            break;
-        }
-        selected.push(key);
-    }
-
-    let need = cap - selected.len();
-    if fresh.len() <= need {
-        selected.extend(fresh);
-        return selected;
-    }
-
-    let step = fresh.len() as f64 / need as f64;
-    for i in 0..need {
-        selected.push(fresh[(i as f64 * step) as usize].clone());
-    }
-    selected
 }
 
 #[tokio::main]
@@ -160,7 +185,12 @@ async fn main() -> Result<()> {
     } else {
         args.max_candidates
     };
-    let candidates = select_candidates(pool, &state, cap);
+    let seed = if args.sample_seed > 0 {
+        args.sample_seed
+    } else {
+        (now_ts / 3600) as u64
+    };
+    let candidates = select_candidates(pool, &state, cap, seed);
 
     for key in &candidates {
         let rec = state.map.entry(key.clone()).or_insert_with(|| state::Record {
@@ -243,4 +273,43 @@ async fn main() -> Result<()> {
         started.elapsed().as_secs_f64()
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pool(n: usize) -> Vec<Key> {
+        (0..n)
+            .map(|i| {
+                Key::new(
+                    format!("10.{}.{}.{}", i / 65536, (i / 256) % 256, i % 256),
+                    8080,
+                    "http",
+                    None,
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn sampling_changes_with_seed() {
+        let state = crate::state::State::default();
+        let a = select_candidates(pool(1000), &state, 100, 1);
+        let b = select_candidates(pool(1000), &state, 100, 2);
+        assert_eq!(a.len(), 100);
+        // 独立均匀采样时理论重叠 = 100*100/1000 = 10；只要远小于 100 就说明不是同一片
+        let overlap = a.iter().filter(|k| b.contains(k)).count();
+        assert!(overlap < 40, "两个种子的重叠太多: {overlap}");
+    }
+
+    #[test]
+    fn sampling_is_deterministic_for_same_seed() {
+        let state = crate::state::State::default();
+        let a = select_candidates(pool(500), &state, 50, 7);
+        let b = select_candidates(pool(500), &state, 50, 7);
+        let wa: Vec<String> = a.iter().map(|k| k.wire()).collect();
+        let wb: Vec<String> = b.iter().map(|k| k.wire()).collect();
+        assert_eq!(wa, wb);
+    }
 }

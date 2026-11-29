@@ -130,6 +130,7 @@ cargo test --release          # 解析器单测
 | `--max-candidates` | 60000 | 单轮候选上限（超出则对新增地址等距采样） |
 | `--per-source-cap` | 300000 | 单个源最多采纳条数（几 MB 的大列表动辄 20 万行） |
 | `--max-upstream` | 1000000 | 上游去重后的池子上限（控制内存；到顶后停止并入） |
+| `--sample-seed` | 0 | 采样种子，0 = 取当前小时；同一小时内结果可复现 |
 | `--grace-days` | 6 | 代理从上游消失后仍继续跟踪的天数 |
 | `--limit` | 0 | 硬性限制候选数（调试用） |
 
@@ -149,6 +150,16 @@ python -m http.server -d site 8080
 3. **Settings → Actions → General → Workflow permissions 选「Read and write permissions」**。
 4. 手动跑一次 `scan`（Actions → scan → Run workflow），确认 `data` 分支和 Pages 都出来了。
 5. 定时触发用外部定时器（QStash / Cloudflare Cron / 任意常开机器），见 [infra/cron/README.md](infra/cron/README.md)。GitHub 自带的 `schedule` 是 best-effort，实测会丢任务，已移除。
+
+## 候选采样（为什么不是全测）
+
+几十万上游不可能每轮全测——6 万候选就是 4 分钟，63 万要 45 分钟。所以每轮只取 `--max-candidates` 个：
+
+- **当前存活 + 历史存活过** 的代理：每轮必测（稳定收益）；
+- 其余新增地址：按 `--sample-seed`（默认当前小时）哈希排序后取前 N 个，**每轮抽到的是不同子集**。
+
+> 早先版本用的是「排序后等距取」，而集合本身是按 ip:port 排好序的，等于**每小时都在测同一批 6 万个**，
+> 剩下 57 万永远轮不到。现在换成带种子的哈希排序，6 万/轮 × 约 11 轮能覆盖完整池子。
 
 ## 为什么是两阶段
 
