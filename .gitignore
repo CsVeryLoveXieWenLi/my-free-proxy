@@ -2,7 +2,6 @@
 /site
 /data
 /state.jsonl
-/out
-/out2
+/out*/
 *.log
 *.tmp

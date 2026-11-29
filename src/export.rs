@@ -6,12 +6,14 @@ use anyhow::{Context, Result};
 use rusqlite::{params, Connection};
 use serde::Serialize;
 
+use crate::probe::{SiteResult, SITES};
 use crate::state::State;
 
 #[derive(Serialize, Clone)]
 pub struct Row {
     pub ip: String,
     pub port: u16,
+    pub protocol: String,
     pub anon: String,
     pub country: Option<String>,
     pub http: bool,
@@ -24,6 +26,8 @@ pub struct Row {
     pub last_seen: i64,
     pub exit_ip: Option<String>,
     pub score: u32,
+    /// 与 SITES 同序
+    pub sites: Vec<SiteResult>,
 }
 
 fn anon_weight(anon: &str) -> f32 {
@@ -43,11 +47,11 @@ fn latency_weight(ms: u32) -> f32 {
 }
 
 pub fn build_rows(state: &State, _now: i64) -> Vec<Row> {
-    let total_judges = crate::probe::JUDGES.len().max(1) as f32;
+    let total_sites = SITES.len().max(1) as f32;
     let mut rows: Vec<Row> = state
         .map
         .iter()
-        .filter_map(|((ip, port), rec)| {
+        .filter_map(|(key, rec)| {
             let probe = rec.probe.as_ref()?;
             if !probe.alive {
                 return None;
@@ -57,29 +61,31 @@ pub fn build_rows(state: &State, _now: i64) -> Vec<Row> {
             } else {
                 rec.ok as f32 / rec.checks as f32
             };
-            let content_ratio = probe.content_ok as f32 / total_judges;
+            let sites_ok = probe.sites_ok();
             let ms = probe.median_latency();
-            let score = (uptime * 40.0
-                + anon_weight(&probe.anon) * 20.0
-                + content_ratio * 25.0
-                + latency_weight(ms) * 15.0)
+            let score = (uptime * 35.0
+                + anon_weight(&probe.anon) * 15.0
+                + (sites_ok as f32 / total_sites) * 30.0
+                + latency_weight(ms) * 20.0)
                 .round() as u32;
 
             Some(Row {
-                ip: ip.clone(),
-                port: *port,
+                ip: key.ip.clone(),
+                port: key.port,
+                protocol: key.protocol.clone(),
                 anon: probe.anon.clone(),
                 country: rec.country.clone(),
                 http: probe.http_ok,
                 https: probe.https_ok,
                 latency_ms: ms,
-                sites_ok: probe.content_ok,
+                sites_ok,
                 uptime,
                 checks: rec.checks,
                 first_seen: rec.first_seen,
                 last_seen: rec.last_seen,
                 exit_ip: probe.exit_ip.clone(),
                 score,
+                sites: probe.sites.clone(),
             })
         })
         .collect();
@@ -96,7 +102,14 @@ pub struct Meta {
     pub candidates: usize,
     pub tcp_alive: usize,
     pub alive: usize,
+    pub sites: Vec<SiteMeta>,
     pub sources: Vec<SourceMeta>,
+}
+
+#[derive(Serialize, Clone)]
+pub struct SiteMeta {
+    pub id: String,
+    pub region: String,
 }
 
 #[derive(Serialize)]
@@ -127,7 +140,11 @@ fn write_file(path: &str, bytes: &[u8]) -> Result<()> {
 fn write_txt(path: &str, rows: &[Row]) -> Result<()> {
     let mut file = std::fs::File::create(path)?;
     for row in rows {
-        writeln!(file, "{}:{}", row.ip, row.port)?;
+        if row.protocol == "http" {
+            writeln!(file, "{}:{}", row.ip, row.port)?;
+        } else {
+            writeln!(file, "{}://{}:{}", row.protocol, row.ip, row.port)?;
+        }
     }
     Ok(())
 }
@@ -142,16 +159,20 @@ fn csv_escape(value: &str) -> String {
 
 fn write_csv(path: &str, rows: &[Row]) -> Result<()> {
     let mut file = std::fs::File::create(path)?;
-    writeln!(
-        file,
-        "ip,port,anon,country,http,https,latency_ms,sites_ok,uptime_pct,checks,first_seen,last_seen,exit_ip,score"
-    )?;
+    let mut header = String::from(
+        "ip,port,protocol,anon,country,http,https,latency_ms,sites_ok,uptime_pct,checks,first_seen,last_seen,exit_ip,score",
+    );
+    for site in SITES {
+        header.push_str(&format!(",ok_{0},ms_{0}", site.id));
+    }
+    writeln!(file, "{header}")?;
+
     for row in rows {
-        writeln!(
-            file,
-            "{},{},{},{},{},{},{},{},{:.2},{},{},{},{},{}",
+        let mut line = format!(
+            "{},{},{},{},{},{},{},{},{},{:.2},{},{},{},{},{}",
             row.ip,
             row.port,
+            row.protocol,
             row.anon,
             csv_escape(row.country.as_deref().unwrap_or("")),
             row.http as u8,
@@ -164,7 +185,11 @@ fn write_csv(path: &str, rows: &[Row]) -> Result<()> {
             row.last_seen,
             csv_escape(row.exit_ip.as_deref().unwrap_or("")),
             row.score
-        )?;
+        );
+        for site in &row.sites {
+            line.push_str(&format!(",{},{}", site.ok as u8, site.ms));
+        }
+        writeln!(file, "{line}")?;
     }
     Ok(())
 }
@@ -182,6 +207,7 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
         "CREATE TABLE proxies (
             ip          TEXT    NOT NULL,
             port        INTEGER NOT NULL,
+            protocol    TEXT    NOT NULL,
             anon        TEXT    NOT NULL,
             country     TEXT,
             http        INTEGER NOT NULL,
@@ -194,24 +220,37 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
             last_seen   INTEGER NOT NULL,
             exit_ip     TEXT,
             score       INTEGER NOT NULL,
-            PRIMARY KEY (ip, port)
+            PRIMARY KEY (ip, port, protocol)
         );
-        CREATE INDEX idx_score ON proxies(score DESC);
-        CREATE INDEX idx_anon  ON proxies(anon);
-        CREATE INDEX idx_https ON proxies(https);",
+        CREATE INDEX idx_score    ON proxies(score DESC);
+        CREATE INDEX idx_anon     ON proxies(anon);
+        CREATE INDEX idx_https    ON proxies(https);
+        CREATE INDEX idx_protocol ON proxies(protocol);
+
+        CREATE TABLE site_results (
+            ip       TEXT    NOT NULL,
+            port     INTEGER NOT NULL,
+            protocol TEXT    NOT NULL,
+            site     TEXT    NOT NULL,
+            ok       INTEGER NOT NULL,
+            ms       INTEGER NOT NULL,
+            PRIMARY KEY (ip, port, protocol, site)
+        );
+        CREATE INDEX idx_site ON site_results(site, ok);",
     )?;
 
     let tx = conn.unchecked_transaction()?;
     {
         let mut stmt = tx.prepare(
             "INSERT OR REPLACE INTO proxies
-             (ip, port, anon, country, http, https, latency_ms, sites_ok, uptime, checks, first_seen, last_seen, exit_ip, score)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+             (ip, port, protocol, anon, country, http, https, latency_ms, sites_ok, uptime, checks, first_seen, last_seen, exit_ip, score)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
         )?;
         for row in rows {
             stmt.execute(params![
                 row.ip,
                 row.port,
+                row.protocol,
                 row.anon,
                 row.country.as_deref().unwrap_or(""),
                 row.http,
@@ -227,23 +266,54 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
             ])?;
         }
     }
+    {
+        let mut stmt = tx.prepare(
+            "INSERT OR REPLACE INTO site_results (ip, port, protocol, site, ok, ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        )?;
+        for row in rows {
+            for site in &row.sites {
+                stmt.execute(params![
+                    row.ip,
+                    row.port,
+                    row.protocol,
+                    site.site,
+                    site.ok,
+                    site.ms
+                ])?;
+            }
+        }
+    }
     tx.commit()?;
     Ok(())
 }
 
-/// 给 GitHub Pages 用的列式索引：字段名一次，之后全是数组，gzip 后体积很小。
+/// 给 GitHub Pages 用的列式索引：字段名一次，之后全是数组。
+/// 站点结果压成两个字符串列：位掩码 "1101000" 和逗号分隔的毫秒数。
 fn write_index(path: &str, rows: &[Row], meta: &Meta) -> Result<()> {
     let fields = [
-        "ip", "port", "anon", "cc", "http", "https", "ms", "sites", "uptime", "checks", "age",
-        "exit", "score",
+        "ip", "port", "protocol", "anon", "cc", "http", "https", "ms", "sites", "uptime", "checks",
+        "age", "exit", "score", "okmask", "sms",
     ];
     let now = meta.generated;
     let data: Vec<Vec<serde_json::Value>> = rows
         .iter()
         .map(|row| {
+            let okmask: String = row
+                .sites
+                .iter()
+                .map(|s| if s.ok { '1' } else { '0' })
+                .collect();
+            let sms: String = row
+                .sites
+                .iter()
+                .map(|s| s.ms.to_string())
+                .collect::<Vec<_>>()
+                .join(",");
             vec![
                 serde_json::Value::String(row.ip.clone()),
                 serde_json::json!(row.port),
+                serde_json::Value::String(row.protocol.clone()),
                 serde_json::Value::String(row.anon.clone()),
                 serde_json::Value::String(row.country.clone().unwrap_or_default()),
                 serde_json::json!(row.http as u8),
@@ -255,6 +325,8 @@ fn write_index(path: &str, rows: &[Row], meta: &Meta) -> Result<()> {
                 serde_json::json!(((now - row.first_seen).max(0) / 86_400) as u32),
                 serde_json::Value::String(row.exit_ip.clone().unwrap_or_default()),
                 serde_json::json!(row.score),
+                serde_json::Value::String(okmask),
+                serde_json::Value::String(sms),
             ]
         })
         .collect();
@@ -266,6 +338,7 @@ fn write_index(path: &str, rows: &[Row], meta: &Meta) -> Result<()> {
         "tcp_alive": meta.tcp_alive,
         "upstream_unique": meta.upstream_unique,
         "duration_secs": meta.duration_secs,
+        "sites": meta.sites,
         "fields": fields,
         "rows": data,
     });

@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader, Write};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::model::Key;
 use crate::probe::{Probe, ProbeResult};
 
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -34,7 +35,7 @@ struct StoredLine {
 
 #[derive(Default)]
 pub struct State {
-    pub map: BTreeMap<(String, u16), Record>,
+    pub map: BTreeMap<Key, Record>,
 }
 
 impl State {
@@ -50,10 +51,8 @@ impl State {
                 continue;
             }
             if let Ok(stored) = serde_json::from_str::<StoredLine>(&line) {
-                if let Some((host, port)) = stored.k.rsplit_once(':') {
-                    if let Ok(port) = port.parse::<u16>() {
-                        state.map.insert((host.to_string(), port), stored.rec);
-                    }
+                if let Some(key) = Key::parse(&stored.k) {
+                    state.map.insert(key, stored.rec);
                 }
             }
         }
@@ -69,9 +68,9 @@ impl State {
         let tmp = format!("{path}.tmp");
         {
             let mut file = std::fs::File::create(&tmp).with_context(|| format!("create {tmp}"))?;
-            for ((host, port), rec) in self.map.iter() {
+            for (key, rec) in self.map.iter() {
                 let line = StoredLine {
-                    k: format!("{host}:{port}"),
+                    k: key.wire(),
                     rec: rec.clone(),
                 };
                 serde_json::to_writer(&mut file, &line)?;
@@ -84,34 +83,31 @@ impl State {
     }
 
     /// 把本轮的探测结果写回状态。TCP 都没过的候选也要记一次失败，
-    /// 否则“死掉的代理”会一直保留死亡前的 uptime。
-    pub fn apply(&mut self, candidates: &[(String, u16)], results: &[ProbeResult], now: i64) {
-        let mut by_key: HashMap<(&str, u16), &ProbeResult> = HashMap::new();
-        for r in results {
-            by_key.insert((r.ip.as_str(), r.port), r);
+    /// 否则"死掉的代理"会一直保留死亡前的 uptime。
+    pub fn apply(&mut self, candidates: &[Key], results: &[ProbeResult], now: i64) {
+        let mut by_key: HashMap<&Key, &ProbeResult> = HashMap::new();
+        for result in results {
+            by_key.insert(&result.key, result);
         }
 
         for key in candidates {
-            let hit = by_key.get(&(key.0.as_str(), key.1)).copied();
-            let rec = self
-                .map
-                .entry(key.clone())
-                .or_insert_with(|| Record {
-                    first_seen: now,
-                    last_seen: now,
-                    ..Default::default()
-                });
+            let hit = by_key.get(key).copied();
+            let rec = self.map.entry(key.clone()).or_insert_with(|| Record {
+                first_seen: now,
+                last_seen: now,
+                ..Default::default()
+            });
             rec.checks += 1;
             match hit {
-                Some(r) if r.probe.alive => {
+                Some(result) if result.probe.alive => {
                     rec.ok += 1;
                     rec.streak += 1;
                     rec.last_seen = now;
-                    rec.probe = Some(r.probe.clone());
+                    rec.probe = Some(result.probe.clone());
                 }
-                Some(r) => {
+                Some(result) => {
                     rec.streak = 0;
-                    rec.probe = Some(r.probe.clone());
+                    rec.probe = Some(result.probe.clone());
                 }
                 None => {
                     rec.streak = 0;
@@ -121,12 +117,11 @@ impl State {
         }
     }
 
-    /// 丢掉太久没出现过的记录，避免状态文件无限膨胀。
+    /// 只保留"曾经活过"的记录：从没成功过的地址没有历史价值，
+    /// 留着只会让 state.jsonl 每轮多出几万行（仓库和 checkout 都会变慢）。
     pub fn prune(&mut self, now: i64, grace_days: i64) {
         let cutoff = now - grace_days * 86_400;
-        // 只保留“曾经活过”的记录：从没成功过的地址没有历史价值，
-        // 留着只会让 state.jsonl 每一轮多出几万行（仓库和 checkout 都会变慢）。
-        self.map.retain(|_, rec| rec.ok > 0 && rec.last_seen >= cutoff);
+        self.map
+            .retain(|_, rec| rec.ok > 0 && rec.last_seen >= cutoff);
     }
-
 }

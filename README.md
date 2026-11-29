@@ -1,22 +1,31 @@
 # proxy-probe
 
-全网免费 HTTP 代理的**定时探测 + 多维打分**项目：GitHub Actions 每 6 小时拉取一批开源代理列表，去重后探测存活、匿名等级、延时、内容真实性、HTTP/HTTPS 支持，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供筛选下载。
+全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 每 6 小时拉取一批开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
+
+## 支持范围
+
+| 维度 | 内容 |
+| --- | --- |
+| 代理协议 | `http`、`socks4`、`socks4a`、`socks5`、`socks5h`（自动从 `scheme://` 或源配置识别；同一 ip:port 不同协议算两条记录） |
+| 探测站点 | `gstatic` `apple` `firefox` `gstatic-tls`（全球）· `miui` `baidu` `baidu-tls`（中国大陆） |
+| 每站点指标 | 是否连通（严格内容校验）+ 该站点延时（ms） |
+| 聚合指标 | 存活、HTTP 可用、HTTPS 可用、匿名等级、出口 IP、跨运行存活率、存活天数、综合评分 |
+
+注意：`http` / `https` 两列的含义是「这个代理想访问 http 站点 / https 站点是否可行」，与代理本身是 HTTP 还是 SOCKS 协议无关。SOCKS 代理同样测这两列。
 
 ## 指标定义
 
 | 指标 | 判定方式 |
 | --- | --- |
-| 存活 | TCP 握手成功，**且**至少一个 judge 返回了预期内容（连上但挂住的不算） |
-| 内容真实性 | 通过代理请求固定内容的端点，逐字节/关键字比对。返回 204 的端点额外要求 body ≤ 1KB（防止被塞进广告页） |
-| 延时 | 每个 judge 的完整请求耗时（含 TCP + TLS + 首字节 + body），取中位数 |
-| HTTP | 明文 judge 通过（gstatic / apple / firefox） |
-| HTTPS | 通过代理 `CONNECT` 建立 TLS 并拿到预期内容（gstatic-tls） |
-| 匿名等级 | **只用明文 HTTP 判**：judge 回显收到的请求头，出现 `X-Forwarded-For`/`Via`/`Forwarded` 等即为 `anonymous`；若其中包含本机出口 IP 则为 `transparent`；完全没有代理痕迹为 `elite` |
-| 存活率 | 本项目自己的历史：`成功次数 / 探测次数`，跨运行累积 |
-| 存活天数 | 首次看到（first_seen）至今 |
-| 评分 | `存活率×40 + 匿名×20 + 内容通过率×25 + 延时×15` |
+| 存活 | TCP 握手成功，**且**至少一个内容型站点严格通过 |
+| 内容真实性 | 逐字节/前缀比对固定内容（见下方「严格匹配」）；204 端点要求状态码正确**且 body 为空** |
+| HTTP | `apple` / `firefox` / `baidu` 任一通过（明文 HTTP 内容正确） |
+| HTTPS | `gstatic-tls` / `baidu-tls` 通过（HTTP 代理走 CONNECT + TLS 验链） |
+| 匿名等级 | **只用明文 HTTP 判**：judge 回显请求头，出现 `X-Forwarded-For`/`Via`/`Forwarded` 等即 `anonymous`；其中含本机出口 IP 则 `transparent`；无痕迹 `elite`；拿不到回显记 `unknown` |
+| 存活率 | 本项目历史：`成功次数 / 探测次数`，跨运行累积 |
+| 综合评分 | `存活率×35 + 匿名×15 + 站点通过率×30 + 延时×20` |
 
-**必须在明文 HTTP 上判匿名**：HTTPS 走 CONNECT，请求头是端到端加密的，代理加没加 `X-Forwarded-For` 根本不可见。用 HTTPS 测匿名等于没测。
+**严格匹配**是这里最容易被做错的地方。`firefox` 端点必须 `trim() == "success"`，`apple` 必须整页前缀相符，`baidu` 必须以 `User-agent: Baiduspider` 开头。用 `contains("success")` 这种宽松判断，会把 Cloudflare 边缘节点返回的 409 错误页（里面恰好有 successfully）全部误判成可用代理——实测 901 个 TCP 存活里有 224 个是这种假货。
 
 ## 产物
 
@@ -24,35 +33,57 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `proxies.txt` | 每行 `ip:port`，按评分排序 |
-| `proxies.csv` | `ip,port,anon,country,http,https,latency_ms,sites_ok,uptime_pct,checks,first_seen,last_seen,exit_ip,score` |
-| `proxies.json` | 同上字段的 JSON 数组 |
-| `proxies.db` | SQLite，表 `proxies`，带 score/anon/https 索引 |
-| `index.json` | 给网页用的列式索引（字段名 + 数组行），gzip 后很小 |
-| `meta.json` | 本轮耗时、候选数、每个上游源的成功/失败与条数 |
-| `state.jsonl` | 历史状态（存活率、首次出现时间），**不要手动改** |
+| `proxies.txt` | 每行一个：http 为 `ip:port`，socks 为 `socks5://ip:port` |
+| `proxies.csv` | 基础列 + 每站点两列 `ok_<site>`、`ms_<site>` |
+| `proxies.json` | 同上，`sites` 为对象数组 |
+| `proxies.db` | SQLite：`proxies` 表 + `site_results(ip,port,protocol,site,ok,ms)` 表 |
+| `index.json` | 给网页用的列式索引，站点结果压成 `okmask`（如 `1101000`）和 `sms`（如 `209,0,622,...`） |
+| `meta.json` | 本轮耗时、候选数、站点表、每个上游源的成功/失败与条数 |
+| `state.jsonl` | 历史状态（`ip:port:protocol` 为键），**不要手动改** |
 
-直链示例：
+CSV 表头：
+
+```
+ip,port,protocol,anon,country,http,https,latency_ms,sites_ok,uptime_pct,checks,first_seen,last_seen,exit_ip,score,ok_gstatic,ms_gstatic,...,ok_baidu-tls,ms_baidu-tls
+```
+
+SQL 示例（同时能访问百度和 gstatic，且两者都 < 800ms）：
+
+```sql
+SELECT p.* FROM proxies p
+  JOIN site_results a ON a.ip=p.ip AND a.port=p.port AND a.protocol=p.protocol
+   AND a.site='baidu' AND a.ok=1 AND a.ms<800
+  JOIN site_results b ON b.ip=p.ip AND b.port=p.port AND b.protocol=p.protocol
+   AND b.site='gstatic' AND b.ok=1 AND b.ms<800
+ORDER BY p.score DESC;
+```
+
+直链：
 
 ```
 https://raw.githubusercontent.com/<user>/<repo>/data/proxies.txt
 https://cdn.jsdelivr.net/gh/<user>/<repo>@data/proxies.csv
 ```
 
+## 网页
+
+- 每个站点一列，显示该站点延时；不通的显示 `·`。
+- 站点筛选：勾选 = 必须连通，填数字 = 该站点延时上限，可任意组合（勾多个是 AND）。
+- 排序：综合评分 / 延时中位数 / 存活率 / 存活天数 / 任一站点延时。
+- 导出：按当前筛选结果下载 txt / csv / json；筛选条件写进 URL，可直接分享。
+
 ## 本地运行
 
 ```bash
 cargo build --release
 
-# 全量（几万条候选，视网络 5~15 分钟）
+# 全量（十几万候选，视网络 10~40 分钟）
 ./target/release/proxy-probe --out out --state out/state.jsonl
 
 # 小样本调试
 ./target/release/proxy-probe --out out --state out/state.jsonl --limit 500 \
   --concurrency 300 --probe-concurrency 60
 ```
-
-参数：
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
@@ -75,35 +106,33 @@ python -m http.server -d site 8080
 
 ## 部署到 GitHub
 
-1. 建仓库并推上去（`target/`、`out/`、`data/` 已在 .gitignore）。
-2. **Settings → Pages → Source 选 "GitHub Actions"**（不是 branch）。
-3. **Settings → Actions → General → Workflow permissions** 选 "Read and write permissions"。
-4. 手动跑一次 `scan` workflow（Actions → scan → Run workflow），确认 `data` 分支和 Pages 都出来了。
-5. 之后 `cron: "23 */6 * * *"` 自动执行。想更频繁就改 cron（注意 Actions 免费额度与排队延迟）。
-
-工作流分工：
-
-- `scan.yml`：编译 → 拉源 → 探测 → 推 `data` 分支 → 部署 Pages。
-- `pages.yml`：只改 `web/**` 时单独重新部署页面（仍用最近一次的数据）。
+1. 建仓库并推送（`target/`、`out*/`、`data/` 已在 .gitignore）。
+2. **Settings → Pages → Source 选「GitHub Actions」**（不是 branch）。
+3. **Settings → Actions → General → Workflow permissions 选「Read and write permissions」**。
+4. 手动跑一次 `scan`（Actions → scan → Run workflow），确认 `data` 分支和 Pages 都出来了。
+5. 之后 `cron: "23 */6 * * *"` 自动执行。
 
 ## 为什么是两阶段
 
-上游几万个地址里 95% 以上是死的。先做 3 秒超时的 TCP 握手（1500 并发，几万条 1 分钟内跑完），只对存活者做完整的 HTTP/TLS/内容检查，能把总耗时从小时级压到分钟级。真正的瓶颈是文件描述符和出站连接速率，不是 CPU。
+十几万候选里绝大多数是死的。先做 3 秒超时的 TCP 握手（1500 并发，十几万条 1~2 分钟跑完），只对存活者做完整的站点探测。真正的瓶颈是文件描述符和出站连接速率。
 
-## 已知偏差（重要）
+## 三个踩过的坑（改代码前先看）
 
-1. **出口 IP 是 Azure 数据中心段**。很多代理会拒绝数据中心 IP，Cloudflare 也可能弹质询页。所以"死"里有一部分是"对我们死"。想要更真实的样本，可以偶尔换 `windows-latest` 或自建 runner 交叉验证。
-2. **匿名判定依赖公开回显端点**（httpbin.org，备用 echo.free.beeceptor.com）。httpbingo.org **不能用**：它前面挂着 fly.io 的边缘代理，会给每个请求注入 `Via` / `X-Forwarded-For`，拿它判匿名会把所有代理误判成 transparent。另外实测大量免费代理对非特定域名直接返回 403/409（它们只服务某个源站），所以能拿到回显的样本只有百分之几，其余记 `unknown` —— 这是数据源的性质，不是漏检。
-3. **内容真实性只能发现"明显的"劫持**（返回了非预期页面/状态码、TLS 证书异常）。能正常返回但不老实的代理检测不出来。
-4. 实测只有约 4% 的存活代理能通过 2 个以上 judge，其余只能通一个站点。这类"单站代理"在页面上用 `站点通过` 列可以筛掉。
-5. 部分上游会附带"国家"（proxifly 的 data.json 直接带 ISO 代码），是白拿的提示信息，未经校验，覆盖不全。
-6. 首次运行时所有代理的存活率都不足为信（只有一次采样），页面上会显示"新"，跑几轮后才有意义。
+1. **连接池复用**：reqwest 默认按目标地址（这里是代理地址）复用连接。免费代理常发完一两个请求就断，复用到的死连接会让后续请求全部失败——表现是「每个代理都只通过 1 个站点」。必须 `pool_max_idle_per_host(0)`。
+2. **宽松的内容判断会造假**：`contains("success")` 会把 Cloudflare 的 409 错误页判成通过。现在用 `TrimEq` / `StartsWith` / 空 body 的 204。
+3. **别并发发 echo**：不少代理只允许一条并发连接，与站点探测并发的回显请求会抢掉第一个站点的连接。现在先测站点、再测匿名。
 
-## 两个踩过的坑（改代码前先看）
+另外站点顺序按 `ip:port:protocol` 哈希轮转，否则「只撑得住前几个请求」的代理会永远让排在前面的站点占便宜，各站点通过率就没有可比性。
 
-1. **连接池复用**：reqwest 默认按目标地址（这里是代理地址）复用连接。免费代理经常发完一两个请求就断，复用到的死连接会让后续请求**全部**失败——表现是"每个代理都只通过 1 个 judge"。必须设 `pool_max_idle_per_host(0)`。
-2. **204 端点不能单独算存活**：一个对任何请求都回 204 的 sink 也能"通过"。所以 `generate_204` 只用来取延时（`Proof::LatencyOnly`），存活必须由内容型 judge（apple/firefox 的正文，或 TLS 下的 204）证明。
+## 已知偏差
+
+1. **出口 IP 是 Azure 数据中心段**。很多代理会拒绝数据中心 IP，所以「死」里有一部分是「对我们死」。
+2. **匿名判定依赖公开回显端点**（httpbin.org，备用 echo.free.beeceptor.com）。httpbingo.org **不能用**：它前面挂着 fly.io 边缘代理，会给每个请求注入 `Via`/`X-Forwarded-For`，拿它判匿名会把所有代理误判成 transparent。另外大量代理对非特定域名直接返回 403/409，能拿到回显的样本很少，其余记 `unknown`。
+3. **内容真实性只能发现「明显的」劫持**。能正常返回但不老实的代理检测不出来。
+4. 实测约 1.9% 的 TCP 存活代理能通过严格内容校验，其中多数只通 1~3 个站点——这就是免费代理的真实水平。用站点筛选可以把「能同时访问百度和 gstatic」的挑出来。
+5. 上游附带的国家（proxifly 的 ISO 代码）是白拿的提示，未经校验，覆盖不全。
+6. 首次运行时存活率只有一次采样，页面显示「新」，跑几轮后才有意义。
 
 ## 免责声明
 
-本项目的代理全部来自公开列表，仅做可用性测量与聚合。免费代理中相当一部分是被入侵主机或开放中继，**不要用它传输任何敏感信息**，也不要用于违反目标站点服务条款的用途。使用者自行承担风险。
+本项目的代理全部来自公开列表，仅做可用性测量与聚合。免费代理中相当一部分是被入侵主机或开放中继，**不要用它传输任何敏感信息**，也不要用于违反目标站点服务条款的用途。

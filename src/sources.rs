@@ -1,12 +1,14 @@
-//! 上游列表拉取与解析。所有源都按“行”处理，尽量兼容各种野格式。
+//! 上游列表拉取与解析。支持 http / socks4 / socks4a / socks5 / socks5h 混合列表。
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 use std::net::IpAddr;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
 use futures::StreamExt;
 use serde::Deserialize;
+
+use crate::model::Key;
 
 #[derive(Deserialize)]
 pub struct SourcesFile {
@@ -21,6 +23,9 @@ pub struct SourceCfg {
     /// "lines"（默认）或 "proxifly"（带 geolocation 的 JSON）
     #[serde(default)]
     pub format: Option<String>,
+    /// 该列表默认协议，行内带 scheme 时以行为准
+    #[serde(default)]
+    pub protocol: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -44,9 +49,9 @@ pub struct SourceStat {
 }
 
 pub struct FetchResult {
-    pub proxies: HashSet<(String, u16)>,
+    pub proxies: BTreeSet<Key>,
     /// 部分源会附带 "ip:port:国家"，白拿的地理信息
-    pub countries: HashMap<(String, u16), String>,
+    pub countries: HashMap<Key, String>,
     pub stats: Vec<SourceStat>,
 }
 
@@ -60,18 +65,19 @@ pub async fn fetch_all(cfgs: &[SourceCfg], concurrency: usize, per_source_cap: u
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .connect_timeout(Duration::from_secs(10))
-        .user_agent("proxy-probe/0.1 (+https://github.com)")
+        .user_agent("proxy-probe/0.2 (+https://github.com)")
         .build()
         .expect("build source client");
 
     let results = futures::stream::iter(cfgs.iter().map(|cfg| {
         let client = client.clone();
         async move {
+            let default_protocol = normalize_protocol(cfg.protocol.as_deref().unwrap_or("http"));
             let outcome = match client.get(&cfg.url).send().await {
                 Ok(resp) if resp.status().is_success() => match resp.text().await {
                     Ok(body) => Ok(match cfg.format.as_deref() {
                         Some("proxifly") => parse_proxifly_json(&body),
-                        _ => parse_lines(&body),
+                        _ => parse_lines(&body, &default_protocol),
                     }),
                     Err(e) => Err(format!("body: {e}")),
                 },
@@ -106,16 +112,16 @@ pub async fn fetch_all(cfgs: &[SourceCfg], concurrency: usize, per_source_cap: u
     .collect::<Vec<_>>()
     .await;
 
-    let mut proxies = HashSet::new();
-    let mut countries: HashMap<(String, u16), String> = HashMap::new();
+    let mut proxies = BTreeSet::new();
+    let mut countries: HashMap<Key, String> = HashMap::new();
     let mut stats = Vec::new();
 
     for (stat, parsed) in results {
-        for (pair, country) in parsed {
+        for (key, country) in parsed {
             if let Some(c) = country {
-                countries.entry(pair.clone()).or_insert(c);
+                countries.entry(key.clone()).or_insert(c);
             }
-            proxies.insert(pair);
+            proxies.insert(key);
         }
         stats.push(stat);
     }
@@ -128,49 +134,64 @@ pub async fn fetch_all(cfgs: &[SourceCfg], concurrency: usize, per_source_cap: u
     }
 }
 
-/// proxifly 的 data.json：带 geolocation.country，白拿国家代码。
-fn parse_proxifly_json(body: &str) -> Vec<((String, u16), Option<String>)> {
+pub fn normalize_protocol(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "socks4" => "socks4",
+        "socks4a" => "socks4a",
+        "socks5" | "socks" => "socks5",
+        "socks5h" => "socks5h",
+        _ => "http",
+    }
+    .to_string()
+}
+
+fn parse_proxifly_json(body: &str) -> Vec<(Key, Option<String>)> {
     let Ok(items) = serde_json::from_str::<Vec<ProxiflyEntry>>(body) else {
         return Vec::new();
     };
     items
         .into_iter()
-        .filter(|entry| {
-            entry
-                .protocol
-                .as_deref()
-                .map(|p| p.eq_ignore_ascii_case("http"))
-                .unwrap_or(true)
-        })
         .filter_map(|entry| {
             let ip: IpAddr = entry.ip.parse().ok()?;
             if entry.port == 0 || !is_public(&ip) {
                 return None;
             }
+            let protocol = normalize_protocol(entry.protocol.as_deref().unwrap_or("http"));
             let country = entry
                 .geolocation
                 .and_then(|geo| geo.country)
                 .filter(|c| !c.is_empty());
-            Some(((ip.to_string(), entry.port), country))
+            Some((Key::new(ip.to_string(), entry.port, protocol), country))
         })
         .collect()
 }
 
 /// 逐行解析：吃掉 scheme、注释、CSV 尾巴，只保留合法的公网 ip:port。
-pub fn parse_lines(body: &str) -> Vec<((String, u16), Option<String>)> {
-    body.lines().filter_map(parse_one).collect()
+pub fn parse_lines(body: &str, default_protocol: &str) -> Vec<(Key, Option<String>)> {
+    body.lines()
+        .filter_map(|line| parse_one(line, default_protocol))
+        .collect()
 }
 
-fn strip_scheme(token: &str) -> &str {
-    for prefix in ["http://", "https://", "socks4://", "socks5://"] {
+fn split_scheme(token: &str) -> (Option<&str>, &str) {
+    let table = [
+        ("socks4a://", "socks4a"),
+        ("socks4://", "socks4"),
+        ("socks5h://", "socks5h"),
+        ("socks5://", "socks5"),
+        ("socks://", "socks5"),
+        ("http://", "http"),
+        ("https://", "http"),
+    ];
+    for (prefix, protocol) in table {
         if let Some(rest) = token.strip_prefix(prefix) {
-            return rest;
+            return (Some(protocol), rest);
         }
     }
-    token
+    (None, token)
 }
 
-fn parse_one(raw: &str) -> Option<((String, u16), Option<String>)> {
+fn parse_one(raw: &str, default_protocol: &str) -> Option<(Key, Option<String>)> {
     let line = raw.trim();
     if line.is_empty() || line.starts_with('#') || line.starts_with("//") {
         return None;
@@ -181,11 +202,8 @@ fn parse_one(raw: &str) -> Option<((String, u16), Option<String>)> {
         .split(|c: char| c.is_whitespace() || c == ',' || c == ';' || c == '"')
         .find(|t| !t.is_empty())?;
 
-    // socks 代理不参与本项目（协议不兼容），直接从混合列表里剔除
-    if token.starts_with("socks4") || token.starts_with("socks5") {
-        return None;
-    }
-    let token = strip_scheme(token).trim_end_matches('/');
+    let (scheme, token) = split_scheme(token);
+    let token = token.trim_matches('/');
     let host_port = token.rsplit('@').next().unwrap_or(token);
 
     let (host, port, tail) = split_host_port(host_port)?;
@@ -196,7 +214,16 @@ fn parse_one(raw: &str) -> Option<((String, u16), Option<String>)> {
     if !is_public(&ip) {
         return None;
     }
-    Some(((ip.to_string(), port), country_hint(&tail)))
+
+    let protocol = match scheme {
+        Some(value) => value.to_string(),
+        None => default_protocol.to_string(),
+    };
+
+    Some((
+        Key::new(ip.to_string(), port, protocol),
+        country_hint(&tail),
+    ))
 }
 
 fn split_host_port(s: &str) -> Option<(String, u16, String)> {
@@ -219,7 +246,6 @@ fn split_host_port(s: &str) -> Option<(String, u16, String)> {
     Some((parts[0].to_string(), port, parts[2..].join(":")))
 }
 
-/// "Libya" / "US" / "Viet Nam" 之类当作国家提示；数字或乱码一律丢弃。
 fn country_hint(tail: &str) -> Option<String> {
     let text = tail.trim().trim_matches(|c: char| c == '"' || c == '\'');
     if text.is_empty() || text.len() > 40 {
@@ -236,7 +262,6 @@ fn country_hint(tail: &str) -> Option<String> {
     }
 }
 
-/// 只保留公网单播地址，过滤 0.0.0.0 / 内网 / 回环 / 组播 / 广播。
 fn is_public(ip: &IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => {

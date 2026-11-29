@@ -1,5 +1,8 @@
-# 上游代理列表。全部按行解析，自动兼容 ip:port / http://ip:port / ip:port,CC 等格式。
-# 新增源只需要在下面追加一段 [[source]]，name 只用于统计展示。
+# 上游代理列表。全部按行解析，自动兼容 ip:port / scheme://ip:port / ip:port,CC 等格式。
+# protocol 是该列表的默认协议；行内自带 scheme（如 socks5://）时以行为准。
+# 新增源只需要追加一段 [[source]]，name 只用于统计展示。
+
+# ---------- HTTP 代理 ----------
 
 [[source]]
 name = "TheSpeedX/http"
@@ -8,22 +11,6 @@ url = "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt"
 [[source]]
 name = "monosans/http"
 url = "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt"
-
-[[source]]
-name = "Anonym0usWork1221/http"
-url = "https://raw.githubusercontent.com/Anonym0usWork1221/Free-Proxies/main/proxy_files/http_proxies.txt"
-
-[[source]]
-name = "zevtyardt/http"
-url = "https://raw.githubusercontent.com/zevtyardt/proxy-list/main/http.txt"
-
-[[source]]
-name = "rdavydov/http"
-url = "https://raw.githubusercontent.com/rdavydov/proxy-list/main/proxies/http.txt"
-
-[[source]]
-name = "B4RC0DE-TM/http"
-url = "https://raw.githubusercontent.com/B4RC0DE-TM/proxy-list/main/HTTP.txt"
 
 [[source]]
 name = "clarketm/raw"
@@ -41,7 +28,7 @@ url = "https://raw.githubusercontent.com/roosterkid/openproxylist/main/HTTPS_RAW
 name = "proxifly/http"
 url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt"
 
-# 带 geolocation 的 JSON，能白拿国家代码
+# 带 geolocation 的 JSON，能白拿国家代码，同时包含 socks
 [[source]]
 name = "proxifly/all-json"
 url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/all/data.json"
@@ -80,5 +67,85 @@ name = "MuRongPIG/http"
 url = "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/http.txt"
 
 [[source]]
+name = "Anonym0usWork1221/http"
+url = "https://raw.githubusercontent.com/Anonym0usWork1221/Free-Proxies/main/proxy_files/http_proxies.txt"
+
+[[source]]
+name = "zevtyardt/http"
+url = "https://raw.githubusercontent.com/zevtyardt/proxy-list/main/http.txt"
+
+[[source]]
+name = "rdavydov/http"
+url = "https://raw.githubusercontent.com/rdavydov/proxy-list/main/proxies/http.txt"
+
+[[source]]
+name = "B4RC0DE-TM/http"
+url = "https://raw.githubusercontent.com/B4RC0DE-TM/proxy-list/main/HTTP.txt"
+
+[[source]]
 name = "proxy-list.download/http"
 url = "https://www.proxy-list.download/api/v1/get?type=http"
+
+# ---------- SOCKS4 ----------
+
+[[source]]
+name = "TheSpeedX/socks4"
+url = "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "monosans/socks4"
+url = "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "MuRongPIG/socks4"
+url = "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "ErcinDedeoglu/socks4"
+url = "https://raw.githubusercontent.com/ErcinDedeoglu/proxies/main/proxies/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "zevtyardt/socks4"
+url = "https://raw.githubusercontent.com/zevtyardt/proxy-list/main/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "proxifly/socks4"
+url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks4/data.txt"
+protocol = "socks4"
+
+# ---------- SOCKS5 / SOCKS5H ----------
+
+[[source]]
+name = "monosans/socks5"
+url = "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "hookzof/socks5"
+url = "https://raw.githubusercontent.com/hookzof/socks5_list/master/proxy.txt"
+protocol = "socks5"
+
+[[source]]
+name = "MuRongPIG/socks5"
+url = "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "ErcinDedeoglu/socks5"
+url = "https://raw.githubusercontent.com/ErcinDedeoglu/proxies/main/proxies/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "zevtyardt/socks5"
+url = "https://raw.githubusercontent.com/zevtyardt/proxy-list/main/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "proxifly/socks5"
+url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks5/data.txt"
+protocol = "socks5"

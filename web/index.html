@@ -8,47 +8,60 @@
   :root {
     --bg: #0d1117; --panel: #161b22; --line: #30363d; --text: #e6edf3;
     --dim: #8b949e; --accent: #58a6ff; --ok: #3fb950; --warn: #d29922; --bad: #f85149;
+    --cn: #a371f7;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
          font: 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
   header { padding: 20px 24px 12px; border-bottom: 1px solid var(--line); }
-  h1 { margin: 0 0 6px; font-size: 18px; font-weight: 600; letter-spacing: .2px; }
+  h1 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
   .meta { color: var(--dim); font-size: 12px; }
   .meta a { color: var(--accent); text-decoration: none; }
   main { padding: 16px 24px 60px; }
-  .filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center;
-             background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
-             padding: 12px 14px; margin-bottom: 12px; }
+  .filters { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+             padding: 10px 14px; margin-bottom: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+  .row + .row { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .row-label { color: var(--dim); font-size: 12px; }
   input, select, button { font: inherit; color: var(--text); background: #0d1117;
-             border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
-  input[type=number] { width: 74px; }
+             border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+  input[type=number] { width: 68px; }
   input[type=checkbox] { accent-color: var(--accent); }
   button { cursor: pointer; background: #21262d; }
   button:hover { border-color: var(--accent); }
   label { color: var(--dim); display: inline-flex; align-items: center; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px;
+          border: 1px solid var(--line); border-radius: 6px; color: var(--text); font-size: 12px; }
+  .chip.cn { border-color: rgba(163,113,247,.5); }
+  .chip input[type=number] { width: 58px; padding: 1px 4px; font-size: 12px; }
   .bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--dim); }
   .spacer { flex: 1; }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #21262d; white-space: nowrap; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table { width: 100%; min-width: 1080px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #21262d; white-space: nowrap; }
   th { position: sticky; top: 0; background: var(--panel); color: var(--dim); font-weight: 500;
        font-size: 12px; z-index: 1; border-bottom: 1px solid var(--line); }
+  th.site-h { text-align: right; font-family: ui-monospace, Consolas, monospace; }
+  th.site-h.cn { color: var(--cn); }
   td.proxy { font-family: ui-monospace, Consolas, monospace; cursor: pointer; }
   td.proxy:hover { color: var(--accent); }
+  td.site { text-align: right; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  td.site.ok { color: var(--ok); }
+  td.site.na { color: #30363d; }
   .tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; }
   .elite { background: rgba(63,185,80,.15); color: var(--ok); }
   .anonymous { background: rgba(210,153,34,.15); color: var(--warn); }
   .transparent { background: rgba(248,81,73,.15); color: var(--bad); }
   .unknown { background: rgba(139,148,158,.15); color: var(--dim); }
+  .proto { font-size: 11px; color: var(--dim); font-family: ui-monospace, Consolas, monospace; }
   .yes { color: var(--ok); } .no { color: #484f58; }
-  .uptime { display: inline-block; width: 54px; height: 4px; background: #21262d; border-radius: 2px;
+  .uptime { display: inline-block; width: 50px; height: 4px; background: #21262d; border-radius: 2px;
             vertical-align: middle; margin-right: 6px; overflow: hidden; }
   .uptime > i { display: block; height: 100%; background: var(--ok); }
   .score { color: var(--accent); }
   #more { margin-top: 14px; width: 100%; padding: 8px; }
   .hint { color: var(--dim); font-size: 12px; margin-top: 24px; line-height: 1.8; }
   .hint code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
-  @media (max-width: 760px) { .hide-sm { display: none; } }
 </style>
 </head>
 <body>
@@ -58,26 +71,31 @@
 </header>
 <main>
   <section class="filters">
-    <input id="q" placeholder="搜索 IP / 出口 IP" style="width:180px">
-    <input id="cc" list="cc-list" placeholder="国家" style="width:110px">
-    <datalist id="cc-list"></datalist>
-    <select id="anon">
-      <option value="">全部匿名等级</option>
-      <option value="elite">elite 高匿</option>
-      <option value="anonymous">anonymous 匿名</option>
-      <option value="transparent">transparent 透明</option>
-    </select>
-    <label><input type="checkbox" id="f-http" checked> HTTP</label>
-    <label><input type="checkbox" id="f-https" checked> HTTPS</label>
-    <label>延时 ≤ <input type="number" id="maxms" value="0" min="0" step="100"> ms</label>
-    <label>存活 ≥ <input type="number" id="minup" value="0" min="0" max="100" step="5"> %</label>
-    <select id="sort">
-      <option value="score">按综合评分</option>
-      <option value="ms">按延时</option>
-      <option value="uptime">按存活率</option>
-      <option value="age">按存活天数</option>
-    </select>
-    <button id="reset">重置</button>
+    <div class="row">
+      <input id="q" placeholder="搜索 IP / 出口 IP" style="width:170px">
+      <select id="proto">
+        <option value="">全部协议</option>
+        <option value="http">http</option>
+        <option value="socks4">socks4</option>
+        <option value="socks4a">socks4a</option>
+        <option value="socks5">socks5</option>
+        <option value="socks5h">socks5h</option>
+      </select>
+      <select id="anon">
+        <option value="">全部匿名等级</option>
+        <option value="elite">elite 高匿</option>
+        <option value="anonymous">anonymous 匿名</option>
+        <option value="transparent">transparent 透明</option>
+      </select>
+      <input id="cc" list="cc-list" placeholder="国家" style="width:100px">
+      <datalist id="cc-list"></datalist>
+      <label>存活 ≥ <input type="number" id="minup" value="0" min="0" max="100" step="10"> %</label>
+      <select id="sort"></select>
+      <button id="reset">重置</button>
+    </div>
+    <div class="row" id="site-filters">
+      <span class="row-label">站点：勾选 = 必须连通，填数字 = 该站点延时上限</span>
+    </div>
   </section>
 
   <section class="bar">
@@ -88,31 +106,28 @@
     <button data-dl="json">JSON</button>
   </section>
 
-  <table>
-    <thead>
-      <tr>
-        <th>代理</th><th>匿名</th><th class="hide-sm">国家</th><th>HTTP</th><th>HTTPS</th><th>延时</th>
-        <th class="hide-sm">站点通过</th><th>存活率</th><th class="hide-sm">存活天数</th>
-        <th class="hide-sm">出口 IP</th><th>评分</th>
-      </tr>
-    </thead>
-    <tbody id="tbody"></tbody>
-  </table>
+  <div class="table-wrap">
+    <table>
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
   <button id="more" style="display:none">加载更多</button>
 
   <p class="hint">
     完整数据（<code>proxies.csv</code> / <code>proxies.json</code> / <code>proxies.db</code> / <code>proxies.txt</code>）在
     <a id="rawrepo" href="#" target="_blank" rel="noreferrer">data 分支</a>，
     可直接用 <code>raw.githubusercontent.com</code> 或 jsDelivr 拉取做二次筛选。<br>
-    点击代理地址可复制。筛选条件写在地址栏，方便分享。
+    紫色标题的站点在中国大陆；<code>sites_ok=1</code> 的代理往往只对某一个站点可用。点击代理地址可复制。
   </p>
 </main>
 
 <script>
 (function () {
-  var FIELDS = ["ip","port","anon","cc","http","https","ms","sites","uptime","checks","age","exit","score"];
+  var FIELDS = ["ip","port","protocol","anon","cc","http","https","ms","sites","uptime",
+                "checks","age","exit","score","okmask","sms"];
   var CHUNK = 300;
-
+  var SITES = [];
   var state = { rows: [], filtered: [], shown: 0, meta: null };
 
   function $(id) { return document.getElementById(id); }
@@ -123,7 +138,7 @@
   }
 
   function tag(anon) {
-    var cls = anon === "elite" || anon === "anonymous" || anon === "transparent" ? anon : "unknown";
+    var cls = ["elite","anonymous","transparent"].indexOf(anon) >= 0 ? anon : "unknown";
     return '<span class="tag ' + cls + '">' + anon + "</span>";
   }
 
@@ -132,23 +147,78 @@
     return '<span class="uptime"><i style="width:' + v + '%"></i></span>' + v + "%";
   }
 
+  function siteFilters() {
+    var req = [], max = [];
+    for (var i = 0; i < SITES.length; i++) {
+      var cb = document.querySelector('[data-req="' + i + '"]');
+      var inp = document.querySelector('[data-max="' + i + '"]');
+      req.push(cb ? cb.checked : false);
+      max.push(inp ? (parseInt(inp.value, 10) || 0) : 0);
+    }
+    return { req: req, max: max };
+  }
+
+  function buildHead() {
+    var html = "<tr><th>代理</th><th>协议</th><th>匿名</th><th>国家</th><th>HTTP</th><th>HTTPS</th>";
+    for (var i = 0; i < SITES.length; i++) {
+      html += '<th class="site-h ' + SITES[i].region + '" title="' + SITES[i].id + '">'
+            + SITES[i].id + "</th>";
+    }
+    html += "<th>存活率</th><th>天数</th><th>出口 IP</th><th>评分</th></tr>";
+    $("thead").innerHTML = html;
+  }
+
+  function buildSiteFilters() {
+    var box = $("site-filters");
+    for (var i = 0; i < SITES.length; i++) {
+      var el = document.createElement("label");
+      el.className = "chip" + (SITES[i].region === "cn" ? " cn" : "");
+      el.innerHTML = '<input type="checkbox" data-req="' + i + '">'
+        + "<span>" + SITES[i].id + "</span>"
+        + '<input type="number" min="0" step="100" placeholder="≤ms" data-max="' + i + '">';
+      box.appendChild(el);
+    }
+    box.addEventListener("input", applyFilters);
+    box.addEventListener("change", applyFilters);
+  }
+
+  function buildSort() {
+    var sel = $("sort");
+    sel.innerHTML = '<option value="score">按综合评分</option>'
+      + '<option value="ms">按延时中位数</option>'
+      + '<option value="uptime">按存活率</option>'
+      + '<option value="age">按存活天数</option>';
+    for (var i = 0; i < SITES.length; i++) {
+      var opt = document.createElement("option");
+      opt.value = "site:" + i;
+      opt.textContent = "按 " + SITES[i].id + " 延时";
+      sel.appendChild(opt);
+    }
+    sel.value = "score";
+  }
+
   function renderChunk() {
     var tbody = $("tbody");
     var end = Math.min(state.shown + CHUNK, state.filtered.length);
     var html = "";
-    for (var i = state.shown; i < end; i++) {
-      var r = state.filtered[i];
+    for (var n = state.shown; n < end; n++) {
+      var r = state.filtered[n];
+      var full = r.protocol === "http" ? r.ip + ":" + r.port : r.protocol + "://" + r.ip + ":" + r.port;
       html += "<tr>"
-        + '<td class="proxy" data-copy="' + r.ip + ":" + r.port + '">' + r.ip + ":" + r.port + "</td>"
+        + '<td class="proxy" data-copy="' + full + '">' + r.ip + ":" + r.port + "</td>"
+        + '<td class="proto">' + r.protocol + "</td>"
         + "<td>" + tag(r.anon) + "</td>"
-        + '<td class="hide-sm">' + (r.cc || "—") + "</td>"
+        + "<td>" + (r.cc || "—") + "</td>"
         + '<td class="' + (r.http ? "yes" : "no") + '">' + (r.http ? "✓" : "✗") + "</td>"
-        + '<td class="' + (r.https ? "yes" : "no") + '">' + (r.https ? "✓" : "✗") + "</td>"
-        + "<td>" + (r.ms ? r.ms + " ms" : "—") + "</td>"
-        + '<td class="hide-sm">' + r.sites + "/4</td>"
-        + "<td>" + uptimeCell(r.uptime, r.checks) + "</td>"
-        + '<td class="hide-sm">' + r.age + " 天</td>"
-        + '<td class="hide-sm">' + (r.exit || "—") + "</td>"
+        + '<td class="' + (r.https ? "yes" : "no") + '">' + (r.https ? "✓" : "✗") + "</td>";
+      for (var i = 0; i < SITES.length; i++) {
+        html += r.ok[i]
+          ? '<td class="site ok">' + r.msArr[i] + "</td>"
+          : '<td class="site na">·</td>';
+      }
+      html += "<td>" + uptimeCell(r.uptime, r.checks) + "</td>"
+        + "<td>" + r.age + " 天</td>"
+        + "<td>" + (r.exit || "—") + "</td>"
         + '<td class="score">' + r.score + "</td>"
         + "</tr>";
     }
@@ -160,32 +230,43 @@
 
   function applyFilters() {
     var q = $("q").value.trim().toLowerCase();
-    var cc = $("cc").value.trim().toLowerCase();
+    var proto = $("proto").value;
     var anon = $("anon").value;
-    var wantHttp = $("f-http").checked;
-    var wantHttps = $("f-https").checked;
-    var maxms = parseInt($("maxms").value, 10) || 0;
+    var cc = $("cc").value.trim().toLowerCase();
     var minup = parseInt($("minup").value, 10) || 0;
     var sort = $("sort").value;
+    var f = siteFilters();
 
     var out = state.rows.filter(function (r) {
       if (q && r.ip.indexOf(q) < 0 && (r.exit || "").indexOf(q) < 0) return false;
+      if (proto && r.protocol !== proto) return false;
       if (anon && r.anon !== anon) return false;
       if (cc && (r.cc || "").toLowerCase().indexOf(cc) < 0) return false;
-      if (!wantHttp && !wantHttps) return false;
-      if (wantHttp && !wantHttps && !r.http) return false;
-      if (wantHttps && !wantHttp && !r.https) return false;
-      if (maxms > 0 && (!r.ms || r.ms > maxms)) return false;
       if (minup > 0 && r.uptime < minup) return false;
+      for (var i = 0; i < SITES.length; i++) {
+        if (f.req[i] && !r.ok[i]) return false;
+        if (f.max[i] > 0 && (!r.ok[i] || r.msArr[i] > f.max[i])) return false;
+      }
       return true;
     });
 
-    var cmp = {
-      score: function (a, b) { return b.score - a.score || a.ms - b.ms; },
-      ms: function (a, b) { return (a.ms || 99999) - (b.ms || 99999); },
-      uptime: function (a, b) { return b.uptime - a.uptime || a.ms - b.ms; },
-      age: function (a, b) { return b.age - a.age || b.score - a.score; }
-    }[sort];
+    var cmp;
+    if (sort.indexOf("site:") === 0) {
+      var idx = parseInt(sort.slice(5), 10);
+      cmp = function (a, b) {
+        var am = a.ok[idx] ? a.msArr[idx] : 999999;
+        var bm = b.ok[idx] ? b.msArr[idx] : 999999;
+        return am - bm;
+      };
+    } else if (sort === "ms") {
+      cmp = function (a, b) { return (a.ms || 999999) - (b.ms || 999999); };
+    } else if (sort === "uptime") {
+      cmp = function (a, b) { return b.uptime - a.uptime || a.ms - b.ms; };
+    } else if (sort === "age") {
+      cmp = function (a, b) { return b.age - a.age || b.score - a.score; };
+    } else {
+      cmp = function (a, b) { return b.score - a.score || a.ms - b.ms; };
+    }
     out.sort(cmp);
 
     state.filtered = out;
@@ -195,20 +276,23 @@
       + (state.meta ? state.meta.candidates : 0) + " 个候选，"
       + (state.meta ? state.meta.upstream_unique : 0) + " 个上游去重地址）";
     renderChunk();
-    syncHash();
+    syncHash(f);
   }
 
-  function syncHash() {
+  function syncHash(f) {
     var params = new URLSearchParams();
     var q = $("q").value.trim();
     if (q) params.set("q", q);
+    if ($("proto").value) params.set("proto", $("proto").value);
     if ($("anon").value) params.set("anon", $("anon").value);
     if ($("cc").value.trim()) params.set("cc", $("cc").value.trim());
-    if (!$("f-http").checked) params.set("http", "0");
-    if (!$("f-https").checked) params.set("https", "0");
-    if ($("maxms").value !== "0") params.set("maxms", $("maxms").value);
     if ($("minup").value !== "0") params.set("minup", $("minup").value);
     if ($("sort").value !== "score") params.set("sort", $("sort").value);
+    var sf = [];
+    for (var i = 0; i < SITES.length; i++) {
+      if (f.req[i] || f.max[i] > 0) sf.push(i + ":" + f.max[i]);
+    }
+    if (sf.length) params.set("sf", sf.join(","));
     var s = params.toString();
     history.replaceState(null, "", s ? "?" + s : location.pathname);
   }
@@ -216,49 +300,73 @@
   function loadHash() {
     var params = new URLSearchParams(location.search);
     if (params.get("q")) $("q").value = params.get("q");
+    if (params.get("proto")) $("proto").value = params.get("proto");
     if (params.get("anon")) $("anon").value = params.get("anon");
     if (params.get("cc")) $("cc").value = params.get("cc");
-    if (params.get("http") === "0") $("f-http").checked = false;
-    if (params.get("https") === "0") $("f-https").checked = false;
-    if (params.get("maxms")) $("maxms").value = params.get("maxms");
     if (params.get("minup")) $("minup").value = params.get("minup");
     if (params.get("sort")) $("sort").value = params.get("sort");
+    var sf = params.get("sf");
+    if (sf) {
+      sf.split(",").forEach(function (pair) {
+        var bits = pair.split(":");
+        var i = parseInt(bits[0], 10);
+        var ms = parseInt(bits[1], 10) || 0;
+        if (!SITES[i]) return;
+        var cb = document.querySelector('[data-req="' + i + '"]');
+        if (cb) cb.checked = true;
+        if (ms > 0) {
+          var inp = document.querySelector('[data-max="' + i + '"]');
+          if (inp) inp.value = ms;
+        }
+      });
+    }
   }
 
   function download(kind) {
     var rows = state.filtered;
-    var text, mime, ext;
+    var text, mime;
     if (kind === "txt") {
-      text = rows.map(function (r) { return r.ip + ":" + r.port; }).join("\n") + "\n";
-      mime = "text/plain"; ext = "txt";
-    } else if (kind === "csv") {
-      text = "ip,port,anon,country,http,https,latency_ms,sites_ok,uptime_pct,age_days,exit_ip,score\n";
-      text += rows.map(function (r) {
-        return [r.ip, r.port, r.anon, r.cc || "", r.http ? 1 : 0, r.https ? 1 : 0, r.ms,
-                r.sites, r.uptime, r.age, r.exit || "", r.score].join(",");
+      text = rows.map(function (r) {
+        return r.protocol === "http" ? r.ip + ":" + r.port : r.protocol + "://" + r.ip + ":" + r.port;
       }).join("\n") + "\n";
-      mime = "text/csv"; ext = "csv";
+      mime = "text/plain";
+    } else if (kind === "csv") {
+      var head = ["ip","port","protocol","anon","country","http","https","latency_ms","sites_ok",
+                  "uptime_pct","age_days","exit_ip","score"];
+      SITES.forEach(function (s) { head.push("ok_" + s.id, "ms_" + s.id); });
+      text = head.join(",") + "\n";
+      text += rows.map(function (r) {
+        var cells = [r.ip, r.port, r.protocol, r.anon, r.cc || "", r.http ? 1 : 0, r.https ? 1 : 0,
+                     r.ms, r.sites, r.uptime, r.age, r.exit || "", r.score];
+        for (var i = 0; i < SITES.length; i++) cells.push(r.ok[i] ? 1 : 0, r.msArr[i]);
+        return cells.join(",");
+      }).join("\n") + "\n";
+      mime = "text/csv";
     } else {
       text = JSON.stringify(rows, null, 0);
-      mime = "application/json"; ext = "json";
+      mime = "application/json";
     }
     var blob = new Blob([text], { type: mime });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "proxies-" + kind + "." + ext;
+    a.download = "proxies." + kind;
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
 
   function bind() {
-    ["q", "cc", "anon", "f-http", "f-https", "maxms", "minup", "sort"].forEach(function (id) {
+    ["q", "proto", "anon", "cc", "minup", "sort"].forEach(function (id) {
       $(id).addEventListener("input", applyFilters);
       $(id).addEventListener("change", applyFilters);
     });
     $("reset").addEventListener("click", function () {
-      $("q").value = ""; $("cc").value = ""; $("anon").value = ""; $("f-http").checked = true;
-      $("f-https").checked = true; $("maxms").value = "0"; $("minup").value = "0";
-      $("sort").value = "score"; applyFilters();
+      ["q", "cc"].forEach(function (id) { $(id).value = ""; });
+      ["proto", "anon"].forEach(function (id) { $(id).value = ""; });
+      $("minup").value = "0";
+      $("sort").value = "score";
+      document.querySelectorAll("[data-req]").forEach(function (el) { el.checked = false; });
+      document.querySelectorAll("[data-max]").forEach(function (el) { el.value = ""; });
+      applyFilters();
     });
     $("more").addEventListener("click", renderChunk);
     document.querySelectorAll("[data-dl]").forEach(function (btn) {
@@ -276,12 +384,21 @@
 
   function boot(data) {
     state.meta = data;
+    SITES = data.sites || [];
     var rows = data.rows.map(function (arr) {
       var r = {};
       for (var i = 0; i < FIELDS.length; i++) r[FIELDS[i]] = arr[i];
+      r.ok = [];
+      r.msArr = [];
+      var parts = String(r.sms || "").split(",");
+      for (var j = 0; j < SITES.length; j++) {
+        r.ok.push(String(r.okmask || "").charAt(j) === "1");
+        r.msArr.push(parseInt(parts[j], 10) || 0);
+      }
       return r;
     });
     state.rows = rows;
+
     var seen = {};
     rows.forEach(function (r) { if (r.cc) seen[r.cc] = 1; });
     Object.keys(seen).sort().forEach(function (c) {
@@ -289,6 +406,11 @@
       opt.value = c;
       $("cc-list").appendChild(opt);
     });
+
+    buildHead();
+    buildSiteFilters();
+    buildSort();
+
     $("meta").innerHTML = "更新于 " + fmtDate(data.generated) + " · 可用 " + data.count
       + " 个 · 候选 " + data.candidates + " 个 · 用时 " + data.duration_secs + "s · "
       + '<a href="data/meta.json" target="_blank" rel="noreferrer">上游统计</a>';
@@ -297,6 +419,7 @@
       $("rawrepo").href = "https://github.com/" + location.hostname.split(".")[0] + "/" + parts[0]
         + "/tree/data";
     }
+
     loadHash();
     bind();
     applyFilters();
