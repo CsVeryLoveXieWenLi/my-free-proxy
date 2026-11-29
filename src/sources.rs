@@ -161,7 +161,7 @@ fn parse_proxifly_json(body: &str) -> Vec<(Key, Option<String>)> {
                 .geolocation
                 .and_then(|geo| geo.country)
                 .filter(|c| !c.is_empty());
-            Some((Key::new(ip.to_string(), entry.port, protocol), country))
+            Some((Key::new(ip.to_string(), entry.port, protocol, None), country))
         })
         .collect()
 }
@@ -204,7 +204,8 @@ fn parse_one(raw: &str, default_protocol: &str) -> Option<(Key, Option<String>)>
 
     let (scheme, token) = split_scheme(token);
     let token = token.trim_matches('/');
-    let host_port = token.rsplit('@').next().unwrap_or(token);
+    // 支持 user:pass@ip:port
+    let (auth, host_port) = split_auth(token);
 
     let (host, port, tail) = split_host_port(host_port)?;
     if port == 0 {
@@ -221,9 +222,20 @@ fn parse_one(raw: &str, default_protocol: &str) -> Option<(Key, Option<String>)>
     };
 
     Some((
-        Key::new(ip.to_string(), port, protocol),
+        Key::new(ip.to_string(), port, protocol, auth),
         country_hint(&tail),
     ))
+}
+
+/// 拆出 "user:pass@host:port" 里的认证部分。
+fn split_auth(token: &str) -> (Option<String>, &str) {
+    match token.rsplit_once('@') {
+        Some((prefix, rest)) if !prefix.is_empty() && !rest.is_empty() && prefix.len() <= 128 => {
+            (Some(prefix.to_string()), rest)
+        }
+        Some((_, rest)) => (None, rest),
+        None => (None, token),
+    }
 }
 
 fn split_host_port(s: &str) -> Option<(String, u16, String)> {
@@ -283,5 +295,71 @@ fn is_public(ip: &IpAddr) -> bool {
                 || v6.is_unique_local()
                 || v6.is_unicast_link_local())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn first(line: &str, default: &str) -> Option<Key> {
+        parse_lines(line, default).into_iter().next().map(|(k, _)| k)
+    }
+
+    #[test]
+    fn mixed_list_uses_inline_scheme() {
+        let k = first("socks5://1.2.3.4:1080", "http").unwrap();
+        assert_eq!(k.protocol, "socks5");
+        assert_eq!(k.port, 1080);
+    }
+
+    #[test]
+    fn bare_line_uses_default_protocol() {
+        assert_eq!(first("1.2.3.4:8080", "socks4").unwrap().protocol, "socks4");
+        assert_eq!(first("1.2.3.4:8080", "http").unwrap().protocol, "http");
+    }
+
+    #[test]
+    fn auth_is_captured() {
+        let k = first("alice:s3cret@1.2.3.4:8080", "http").unwrap();
+        assert_eq!(k.auth.as_deref(), Some("alice:s3cret"));
+        assert_eq!(k.proxy_url(), "http://alice:s3cret@1.2.3.4:8080");
+        assert_eq!(k.txt_line(), "http://alice:s3cret@1.2.3.4:8080");
+    }
+
+    #[test]
+    fn auth_with_socks_scheme() {
+        let k = first("socks5h://u:p%40x@5.6.7.8:1080", "http").unwrap();
+        assert_eq!(k.protocol, "socks5h");
+        assert_eq!(k.auth.as_deref(), Some("u:p%40x"));
+        assert_eq!(k.proxy_url(), "socks5h://u:p%2540x@5.6.7.8:1080");
+    }
+
+    #[test]
+    fn country_suffix_is_kept() {
+        let parsed = parse_lines("1.2.3.4:8080:Libya", "http");
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].1.as_deref(), Some("Libya"));
+    }
+
+    #[test]
+    fn private_and_junk_are_dropped() {
+        let parsed = parse_lines(
+            "127.0.0.1:80\n0.0.0.0:80\n10.1.1.1:3128\n# comment\nnonsense\n",
+            "http",
+        );
+        assert!(parsed.is_empty());
+    }
+
+    #[test]
+    fn ipv6_bracket_form() {
+        let k = first("[2001:db8::1]:8080", "http").unwrap();
+        assert_eq!(k.ip, "2001:db8::1");
+    }
+
+    #[test]
+    fn wire_roundtrip_with_auth() {
+        let k = Key::new("1.2.3.4", 8080, "socks5", Some("u:p".to_string()));
+        assert_eq!(Key::parse(&k.wire()).unwrap(), k);
     }
 }

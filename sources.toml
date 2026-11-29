@@ -1,8 +1,16 @@
-# 上游代理列表。全部按行解析，自动兼容 ip:port / scheme://ip:port / ip:port,CC 等格式。
-# protocol 是该列表的默认协议；行内自带 scheme（如 socks5://）时以行为准。
-# 新增源只需要追加一段 [[source]]，name 只用于统计展示。
+# 上游代理列表。
+#
+# 解析规则（按行）：
+#   1. 行内带 scheme（http:// / socks4:// / socks4a:// / socks5:// / socks5h://）时，
+#      以行内协议为准 —— 所以一个混合类型的 all.txt 直接丢进来就行。
+#   2. 纯 ip:port（以及 user:pass@ip:port）时，用本条的 protocol 字段作为默认协议，
+#      不写就是 http。
+#   3. 认证写法：user:pass@ip:port，会自动带到探测和产物里。
+#
+# 所以「纯 ip:port 的 socks5 列表」才需要写 protocol = "socks5"，
+# 混合列表和带 scheme 的列表什么都不用配。
 
-# ---------- HTTP 代理 ----------
+# ---------- HTTP 代理（纯 ip:port） ----------
 
 [[source]]
 name = "TheSpeedX/http"
@@ -27,12 +35,6 @@ url = "https://raw.githubusercontent.com/roosterkid/openproxylist/main/HTTPS_RAW
 [[source]]
 name = "proxifly/http"
 url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt"
-
-# 带 geolocation 的 JSON，能白拿国家代码，同时包含 socks
-[[source]]
-name = "proxifly/all-json"
-url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/all/data.json"
-format = "proxifly"
 
 [[source]]
 name = "zloi-user/http"
@@ -83,10 +85,30 @@ name = "B4RC0DE-TM/http"
 url = "https://raw.githubusercontent.com/B4RC0DE-TM/proxy-list/main/HTTP.txt"
 
 [[source]]
+name = "Thordata/all-http"
+url = "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/proxies/all.txt"
+
+[[source]]
 name = "proxy-list.download/http"
 url = "https://www.proxy-list.download/api/v1/get?type=http"
 
-# ---------- SOCKS4 ----------
+# ---------- 混合列表（行内带 scheme，无需配置协议） ----------
+
+[[source]]
+name = "monosans/all-mixed"
+url = "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/all.txt"
+
+[[source]]
+name = "proxifly/all-mixed"
+url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/all/data.txt"
+
+# 带 geolocation 的 JSON，能白拿国家代码
+[[source]]
+name = "proxifly/all-json"
+url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/all/data.json"
+format = "proxifly"
+
+# ---------- SOCKS4（纯 ip:port） ----------
 
 [[source]]
 name = "TheSpeedX/socks4"
@@ -118,7 +140,42 @@ name = "proxifly/socks4"
 url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks4/data.txt"
 protocol = "socks4"
 
-# ---------- SOCKS5 / SOCKS5H ----------
+[[source]]
+name = "zloi-user/socks4"
+url = "https://raw.githubusercontent.com/zloi-user/hideip.me/main/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "vakhov/socks4"
+url = "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "mmpx12/socks4"
+url = "https://raw.githubusercontent.com/mmpx12/proxy-list/master/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "prxchk/socks4"
+url = "https://raw.githubusercontent.com/prxchk/proxy-list/main/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "Anonym0usWork1221/socks4"
+url = "https://raw.githubusercontent.com/Anonym0usWork1221/Free-Proxies/main/proxy_files/socks4_proxies.txt"
+protocol = "socks4"
+
+[[source]]
+name = "jetkai/socks4"
+url = "https://raw.githubusercontent.com/jetkai/proxy-list/main/online-proxies/txt/proxies-socks4.txt"
+protocol = "socks4"
+
+# ---------- SOCKS5 / SOCKS5H（纯 ip:port） ----------
+
+[[source]]
+name = "TheSpeedX/socks5"
+url = "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks5.txt"
+protocol = "socks5"
 
 [[source]]
 name = "monosans/socks5"
@@ -148,4 +205,39 @@ protocol = "socks5"
 [[source]]
 name = "proxifly/socks5"
 url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks5/data.txt"
+protocol = "socks5"
+
+[[source]]
+name = "zloi-user/socks5"
+url = "https://raw.githubusercontent.com/zloi-user/hideip.me/main/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "vakhov/socks5"
+url = "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "mmpx12/socks5"
+url = "https://raw.githubusercontent.com/mmpx12/proxy-list/master/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "ALIILAPRO/socks5"
+url = "https://raw.githubusercontent.com/ALIILAPRO/Proxy/main/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "prxchk/socks5"
+url = "https://raw.githubusercontent.com/prxchk/proxy-list/main/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "Anonym0usWork1221/socks5"
+url = "https://raw.githubusercontent.com/Anonym0usWork1221/Free-Proxies/main/proxy_files/socks5_proxies.txt"
+protocol = "socks5"
+
+[[source]]
+name = "jetkai/socks5"
+url = "https://raw.githubusercontent.com/jetkai/proxy-list/main/online-proxies/txt/proxies-socks5.txt"
 protocol = "socks5"

@@ -6,148 +6,347 @@
 <title>Free Proxy Probe</title>
 <style>
   :root {
-    --bg: #0d1117; --panel: #161b22; --line: #30363d; --text: #e6edf3;
-    --dim: #8b949e; --accent: #58a6ff; --ok: #3fb950; --warn: #d29922; --bad: #f85149;
-    --cn: #a371f7;
+    --bg: #0b0e14; --panel: #11161f; --panel-2: #161c27; --line: #232b39;
+    --line-soft: #1a212c; --text: #e6edf3; --dim: #8b949e; --faint: #5a6472;
+    --accent: #58a6ff; --ok: #3fb950; --warn: #d29922; --bad: #f85149; --cn: #a371f7;
+    --cols: 170px;
+    --radius: 10px;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
-  header { padding: 20px 24px 12px; border-bottom: 1px solid var(--line); }
-  h1 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
-  .meta { color: var(--dim); font-size: 12px; }
-  .meta a { color: var(--accent); text-decoration: none; }
-  main { padding: 16px 24px 60px; }
-  .filters { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
-             padding: 10px 14px; margin-bottom: 12px; }
-  .row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
-  .row + .row { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
-  .row-label { color: var(--dim); font-size: 12px; }
-  input, select, button { font: inherit; color: var(--text); background: #0d1117;
-             border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
-  input[type=number] { width: 68px; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: radial-gradient(1200px 600px at 20% -10%, #16202f 0%, var(--bg) 55%);
+    color: var(--text); font: 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 22px 24px 48px; }
+
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  h1 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: .2px; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--dim); font-size: 12px; margin-top: 4px; }
+  .sub a { color: var(--dim); border-bottom: 1px dashed var(--line); }
+  .sub a:hover { color: var(--accent); }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .card {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px;
+  }
+  .card .k { color: var(--dim); font-size: 11px; letter-spacing: .4px; text-transform: uppercase; }
+  .card .v { font-size: 22px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .card .v small { font-size: 12px; color: var(--faint); font-weight: 400; margin-left: 4px; }
+
+  .filters {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 12px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  .row + .row { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line-soft); }
+  .row-label { color: var(--faint); font-size: 11px; letter-spacing: .3px; margin-right: 2px; }
+  input, select, button {
+    font: inherit; color: var(--text); background: #0d1219; border: 1px solid var(--line);
+    border-radius: 7px; padding: 5px 9px; outline: none; transition: border-color .12s, background .12s;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  input[type=number] { width: 76px; }
   input[type=checkbox] { accent-color: var(--accent); }
-  button { cursor: pointer; background: #21262d; }
+  button { cursor: pointer; background: #161d29; }
   button:hover { border-color: var(--accent); }
-  label { color: var(--dim); display: inline-flex; align-items: center; gap: 6px; }
-  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px;
-          border: 1px solid var(--line); border-radius: 6px; color: var(--text); font-size: 12px; }
-  .chip.cn { border-color: rgba(163,113,247,.5); }
-  .chip input[type=number] { width: 58px; padding: 1px 4px; font-size: 12px; }
-  .bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--dim); }
+  button.primary { background: #1f6feb22; border-color: #1f6feb66; color: #9fc4ff; }
+  button.on { background: #1f6feb2e; border-color: var(--accent); color: #cfe4ff; }
+  .sep { width: 1px; height: 18px; background: var(--line); margin: 0 2px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px;
+          border: 1px solid var(--line); border-radius: 7px; color: var(--text); font-size: 12px; background: #0d1219; }
+  .chip.cn { border-color: #a371f755; }
+  .chip.cn .name { color: #c3a4ff; }
+  .chip input[type=number] { width: 56px; padding: 1px 4px; font-size: 12px; border-radius: 5px; }
+  .chip input[type=checkbox] { width: 13px; height: 13px; }
+
+  .bar { display: flex; align-items: center; gap: 8px; margin: 12px 0 8px; font-size: 13px; color: var(--dim); flex-wrap: wrap; }
+  .bar b { color: var(--text); font-weight: 600; }
   .spacer { flex: 1; }
-  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
-  table { width: 100%; min-width: 1080px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #21262d; white-space: nowrap; }
-  th { position: sticky; top: 0; background: var(--panel); color: var(--dim); font-weight: 500;
-       font-size: 12px; z-index: 1; border-bottom: 1px solid var(--line); }
-  th.site-h { text-align: right; font-family: ui-monospace, Consolas, monospace; }
-  th.site-h.cn { color: var(--cn); }
-  td.proxy { font-family: ui-monospace, Consolas, monospace; cursor: pointer; }
-  td.proxy:hover { color: var(--accent); }
-  td.site { text-align: right; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
-  td.site.ok { color: var(--ok); }
-  td.site.na { color: #30363d; }
-  .tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; }
-  .elite { background: rgba(63,185,80,.15); color: var(--ok); }
-  .anonymous { background: rgba(210,153,34,.15); color: var(--warn); }
-  .transparent { background: rgba(248,81,73,.15); color: var(--bad); }
-  .unknown { background: rgba(139,148,158,.15); color: var(--dim); }
+
+  .table-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .hscroll { overflow-x: auto; }
+  .grid {
+    display: grid; grid-template-columns: var(--cols); align-items: center;
+    min-width: 1220px; font-variant-numeric: tabular-nums;
+  }
+  .thead { background: var(--panel-2); border-bottom: 1px solid var(--line); position: relative; z-index: 2; }
+  .thead .grid > div {
+    padding: 9px 8px; font-size: 11px; color: var(--dim); letter-spacing: .3px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: none;
+  }
+  .thead .grid > div.s { cursor: pointer; }
+  .thead .grid > div.s:hover { color: var(--text); }
+  .thead .grid > div.active { color: var(--accent); }
+  .thead .grid > div.math { text-align: right; font-family: ui-monospace, Consolas, monospace; }
+  .thead .grid > div.math.cn { color: var(--cn); }
+
+  .vscroll { position: relative; overflow-y: auto; overflow-x: hidden; max-height: calc(100vh - 350px); min-height: 240px; }
+  .space { width: 1px; }
+  .rows { position: absolute; top: 0; left: 0; right: 0; will-change: transform; }
+  .rows .grid { border-bottom: 1px solid var(--line-soft); height: 30px; }
+  .rows .grid:hover { background: #151c27; }
+  .rows .grid > div { padding: 0 8px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .addr { font-family: ui-monospace, Consolas, monospace; cursor: pointer; color: #cfe4ff; }
+  .addr:hover { color: var(--accent); }
+  .lock { color: var(--warn); margin-left: 3px; font-size: 10px; }
   .proto { font-size: 11px; color: var(--dim); font-family: ui-monospace, Consolas, monospace; }
-  .yes { color: var(--ok); } .no { color: #484f58; }
-  .uptime { display: inline-block; width: 50px; height: 4px; background: #21262d; border-radius: 2px;
-            vertical-align: middle; margin-right: 6px; overflow: hidden; }
-  .uptime > i { display: block; height: 100%; background: var(--ok); }
-  .score { color: var(--accent); }
-  #more { margin-top: 14px; width: 100%; padding: 8px; }
-  .hint { color: var(--dim); font-size: 12px; margin-top: 24px; line-height: 1.8; }
-  .hint code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; line-height: 16px; }
+  .elite { background: #3fb95026; color: var(--ok); }
+  .anonymous { background: #d2992226; color: var(--warn); }
+  .transparent { background: #f8514926; color: var(--bad); }
+  .unknown { background: #8b949e1f; color: var(--dim); }
+  .yes { color: var(--ok); } .no { color: #3a4250; }
+  .lat { text-align: right; font-family: ui-monospace, Consolas, monospace; }
+  .lat.fast { color: var(--ok); } .lat.mid { color: var(--text); }
+  .lat.slow { color: var(--warn); } .lat.na { color: #2f3743; }
+  .up-bar { display: inline-block; width: 42px; height: 4px; background: #1b222d; border-radius: 2px;
+            vertical-align: middle; margin-right: 5px; overflow: hidden; }
+  .up-bar > i { display: block; height: 100%; background: var(--ok); }
+  .score { color: var(--accent); font-weight: 600; }
+  .exit { color: var(--faint); font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
+
+  .empty { padding: 46px 20px; text-align: center; color: var(--faint); }
+  .empty code { background: var(--panel-2); padding: 2px 6px; border-radius: 5px; color: var(--dim); }
+  .foot { color: var(--faint); font-size: 12px; margin-top: 18px; line-height: 1.9; }
+  .foot code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(10px);
+    background: #1f6feb; color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 900px) {
+    .wrap { padding: 16px 12px 40px; }
+    .vscroll { max-height: 62vh; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>Free Proxy Probe</h1>
-  <div class="meta" id="meta">加载中…</div>
-</header>
-<main>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Free Proxy <span>Probe</span></h1>
+      <div class="sub" id="meta">加载中…</div>
+    </div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
   <section class="filters">
     <div class="row">
-      <input id="q" placeholder="搜索 IP / 出口 IP" style="width:170px">
-      <select id="proto">
-        <option value="">全部协议</option>
-        <option value="http">http</option>
-        <option value="socks4">socks4</option>
-        <option value="socks4a">socks4a</option>
-        <option value="socks5">socks5</option>
-        <option value="socks5h">socks5h</option>
-      </select>
+      <input id="q" placeholder="搜索 IP / 出口 IP" style="width:190px">
+      <span class="sep"></span>
+      <button class="pchip" data-proto="http">http</button>
+      <button class="pchip" data-proto="socks4">socks4</button>
+      <button class="pchip" data-proto="socks4a">socks4a</button>
+      <button class="pchip" data-proto="socks5">socks5</button>
+      <button class="pchip" data-proto="socks5h">socks5h</button>
+      <span class="sep"></span>
       <select id="anon">
-        <option value="">全部匿名等级</option>
+        <option value="">全部匿名</option>
         <option value="elite">elite 高匿</option>
         <option value="anonymous">anonymous 匿名</option>
         <option value="transparent">transparent 透明</option>
       </select>
-      <input id="cc" list="cc-list" placeholder="国家" style="width:100px">
+      <input id="cc" list="cc-list" placeholder="国家" style="width:96px">
       <datalist id="cc-list"></datalist>
-      <label>存活 ≥ <input type="number" id="minup" value="0" min="0" max="100" step="10"> %</label>
-      <select id="sort"></select>
+      <label style="color:var(--dim);display:inline-flex;gap:6px;align-items:center">
+        延时 ≤ <input type="number" id="maxms" value="0" min="0" step="100"> ms
+      </label>
+      <label style="color:var(--dim);display:inline-flex;gap:6px;align-items:center">
+        存活 ≥ <input type="number" id="minup" value="0" min="0" max="100" step="10"> %
+      </label>
+      <select id="mindays">
+        <option value="0">存活天数不限</option>
+        <option value="1">≥ 1 天</option>
+        <option value="3">≥ 3 天</option>
+        <option value="7">≥ 7 天</option>
+        <option value="14">≥ 14 天</option>
+      </select>
+      <select id="minsites">
+        <option value="0">站点数不限</option>
+        <option value="2">通过 ≥ 2 站点</option>
+        <option value="3">通过 ≥ 3 站点</option>
+        <option value="5">通过 ≥ 5 站点</option>
+      </select>
+      <label style="color:var(--dim);display:inline-flex;gap:6px;align-items:center">
+        <input type="checkbox" id="dual"> 双栈
+      </label>
       <button id="reset">重置</button>
     </div>
+    <div class="row">
+      <span class="row-label">预设</span>
+      <button class="preset" data-preset="all">全部</button>
+      <button class="preset" data-preset="cn">大陆可达</button>
+      <button class="preset" data-preset="elite">高匿</button>
+      <button class="preset" data-preset="multi">多站点</button>
+      <button class="preset" data-preset="dual">HTTP+HTTPS</button>
+      <button class="preset" data-preset="fast">低延迟</button>
+    </div>
     <div class="row" id="site-filters">
-      <span class="row-label">站点：勾选 = 必须连通，填数字 = 该站点延时上限</span>
+      <span class="row-label">站点</span>
+      <span style="color:var(--faint);font-size:11.5px">勾选 = 必须连通，填数字 = 该站点延时上限</span>
     </div>
   </section>
 
-  <section class="bar">
+  <div class="bar">
     <span id="count"></span>
     <span class="spacer"></span>
-    <button data-dl="txt">下载 TXT</button>
-    <button data-dl="csv">CSV</button>
-    <button data-dl="json">JSON</button>
-  </section>
-
-  <div class="table-wrap">
-    <table>
-      <thead id="thead"></thead>
-      <tbody id="tbody"></tbody>
-    </table>
+    <button id="copy">复制筛选结果</button>
+    <button class="primary" data-dl="txt">TXT</button>
+    <button class="primary" data-dl="csv">CSV</button>
+    <button class="primary" data-dl="json">JSON</button>
   </div>
-  <button id="more" style="display:none">加载更多</button>
 
-  <p class="hint">
-    完整数据（<code>proxies.csv</code> / <code>proxies.json</code> / <code>proxies.db</code> / <code>proxies.txt</code>）在
-    <a id="rawrepo" href="#" target="_blank" rel="noreferrer">data 分支</a>，
-    可直接用 <code>raw.githubusercontent.com</code> 或 jsDelivr 拉取做二次筛选。<br>
-    紫色标题的站点在中国大陆；<code>sites_ok=1</code> 的代理往往只对某一个站点可用。点击代理地址可复制。
+  <div class="table-card">
+    <div class="hscroll">
+      <div class="thead"><div class="grid" id="thead"></div></div>
+      <div class="vscroll" id="scroll">
+        <div class="space" id="space"></div>
+        <div class="rows" id="rows"></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="foot">
+    完整数据在 <a id="rawrepo" href="#" target="_blank" rel="noreferrer">data 分支</a>：
+    <code>proxies.txt</code> / <code>proxies.csv</code> / <code>proxies.json</code> / <code>proxies.db</code>，
+    可直接用 <code>raw.githubusercontent.com</code> 或 jsDelivr 拉取。<br>
+    紫色标题的站点在中国大陆；<span class="lock">🔑</span> 表示该代理需要认证（复制时带上用户名密码）。
+    点击代理地址可复制，筛选条件写在地址栏里，可以直接分享。
   </p>
-</main>
+</div>
+<div class="toast" id="toast"></div>
 
 <script>
 (function () {
-  var FIELDS = ["ip","port","protocol","anon","cc","http","https","ms","sites","uptime",
+  "use strict";
+  var FIELDS = ["ip","port","protocol","auth","anon","cc","http","https","ms","sites","uptime",
                 "checks","age","exit","score","okmask","sms"];
-  var CHUNK = 300;
+  var ROW_H = 30, OVERSCAN = 8;
+
   var SITES = [];
-  var state = { rows: [], filtered: [], shown: 0, meta: null };
+  var all = [], view = [];
+  var meta = null;
+  var sort = { key: "score", dir: -1 };
+  var raf = 0;
+  var lastRange = { start: -1, end: -1 };
 
   function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
 
   function fmtDate(ts) {
     var d = new Date(ts * 1000);
     return d.toISOString().replace("T", " ").slice(0, 16) + " UTC";
   }
 
-  function tag(anon) {
-    var cls = ["elite","anonymous","transparent"].indexOf(anon) >= 0 ? anon : "unknown";
-    return '<span class="tag ' + cls + '">' + anon + "</span>";
+  function toast(msg) {
+    var el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.classList.remove("show"); }, 1400);
   }
 
-  function uptimeCell(v, checks) {
-    if (checks < 2) return '<span style="color:#8b949e">新</span>';
-    return '<span class="uptime"><i style="width:' + v + '%"></i></span>' + v + "%";
+  function latClass(ms) {
+    if (!ms) return "lat na";
+    if (ms < 300) return "lat fast";
+    if (ms < 900) return "lat mid";
+    return "lat slow";
   }
 
-  function siteFilters() {
+  function fullAddr(r) {
+    var scheme = r.protocol === "http" ? "http" : r.protocol;
+    if (r.auth) return scheme + "://" + r.auth + "@" + r.ip + ":" + r.port;
+    if (r.protocol === "http") return r.ip + ":" + r.port;
+    return r.protocol + "://" + r.ip + ":" + r.port;
+  }
+
+  // ---------- 布局 ----------
+  function layoutColumns() {
+    var cols = ["172px", "64px", "92px", "84px", "44px", "44px"];
+    for (var i = 0; i < SITES.length; i++) cols.push("54px");
+    cols = cols.concat(["88px", "58px", "116px", "54px"]);
+    document.documentElement.style.setProperty("--cols", cols.join(" "));
+  }
+
+  function buildHead() {
+    var defs = [
+      { key: "ip", label: "代理" },
+      { key: "protocol", label: "协议" },
+      { key: "anon", label: "匿名" },
+      { key: "cc", label: "国家" },
+      { key: "http", label: "HTTP" },
+      { key: "https", label: "HTTPS" }
+    ];
+    var html = "";
+    defs.forEach(function (d) { html += headCell(d.key, d.label, ""); });
+    SITES.forEach(function (s, i) {
+      html += headCell("site:" + i, s.id, " math" + (s.region === "cn" ? " cn" : ""));
+    });
+    html += headCell("uptime", "存活率", "");
+    html += headCell("age", "天数", "");
+    html += headCell("exit", "出口 IP", "");
+    html += headCell("score", "评分", "");
+    $("thead").innerHTML = html;
+    document.querySelectorAll("#thead [data-sort]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var key = el.getAttribute("data-sort");
+        if (sort.key === key) { sort.dir = -sort.dir; }
+        else { sort.key = key; sort.dir = key === "ip" || key === "cc" || key === "protocol" || key === "exit" ? 1 : -1; }
+        buildHead(); applyFilters();
+      });
+    });
+  }
+
+  function headCell(key, label, extra) {
+    var active = sort.key === key ? " active" : "";
+    var arrow = sort.key === key ? (sort.dir < 0 ? " ▼" : " ▲") : "";
+    return '<div class="s' + extra + active + '" data-sort="' + key + '">' + esc(label) + arrow + "</div>";
+  }
+
+  function buildSiteFilters() {
+    var box = $("site-filters");
+    SITES.forEach(function (s, i) {
+      var el = document.createElement("label");
+      el.className = "chip" + (s.region === "cn" ? " cn" : "");
+      el.innerHTML = '<input type="checkbox" data-req="' + i + '">'
+        + '<span class="name">' + esc(s.id) + "</span>"
+        + '<input type="number" min="0" step="100" placeholder="≤ms" data-max="' + i + '">';
+      box.appendChild(el);
+    });
+    box.addEventListener("input", function () { applyFilters(); });
+    box.addEventListener("change", function () { applyFilters(); });
+  }
+
+  // ---------- 数据 ----------
+  function decode(arr) {
+    var r = {};
+    for (var i = 0; i < FIELDS.length; i++) r[FIELDS[i]] = arr[i];
+    r.ok = []; r.msArr = [];
+    var parts = String(r.sms || "").split(",");
+    for (var j = 0; j < SITES.length; j++) {
+      r.ok.push(String(r.okmask || "").charAt(j) === "1");
+      r.msArr.push(parseInt(parts[j], 10) || 0);
+    }
+    return r;
+  }
+
+  function filters() {
+    var protos = [];
+    document.querySelectorAll(".pchip.on").forEach(function (b) { protos.push(b.getAttribute("data-proto")); });
     var req = [], max = [];
     for (var i = 0; i < SITES.length; i++) {
       var cb = document.querySelector('[data-req="' + i + '"]');
@@ -155,94 +354,33 @@
       req.push(cb ? cb.checked : false);
       max.push(inp ? (parseInt(inp.value, 10) || 0) : 0);
     }
-    return { req: req, max: max };
-  }
-
-  function buildHead() {
-    var html = "<tr><th>代理</th><th>协议</th><th>匿名</th><th>国家</th><th>HTTP</th><th>HTTPS</th>";
-    for (var i = 0; i < SITES.length; i++) {
-      html += '<th class="site-h ' + SITES[i].region + '" title="' + SITES[i].id + '">'
-            + SITES[i].id + "</th>";
-    }
-    html += "<th>存活率</th><th>天数</th><th>出口 IP</th><th>评分</th></tr>";
-    $("thead").innerHTML = html;
-  }
-
-  function buildSiteFilters() {
-    var box = $("site-filters");
-    for (var i = 0; i < SITES.length; i++) {
-      var el = document.createElement("label");
-      el.className = "chip" + (SITES[i].region === "cn" ? " cn" : "");
-      el.innerHTML = '<input type="checkbox" data-req="' + i + '">'
-        + "<span>" + SITES[i].id + "</span>"
-        + '<input type="number" min="0" step="100" placeholder="≤ms" data-max="' + i + '">';
-      box.appendChild(el);
-    }
-    box.addEventListener("input", applyFilters);
-    box.addEventListener("change", applyFilters);
-  }
-
-  function buildSort() {
-    var sel = $("sort");
-    sel.innerHTML = '<option value="score">按综合评分</option>'
-      + '<option value="ms">按延时中位数</option>'
-      + '<option value="uptime">按存活率</option>'
-      + '<option value="age">按存活天数</option>';
-    for (var i = 0; i < SITES.length; i++) {
-      var opt = document.createElement("option");
-      opt.value = "site:" + i;
-      opt.textContent = "按 " + SITES[i].id + " 延时";
-      sel.appendChild(opt);
-    }
-    sel.value = "score";
-  }
-
-  function renderChunk() {
-    var tbody = $("tbody");
-    var end = Math.min(state.shown + CHUNK, state.filtered.length);
-    var html = "";
-    for (var n = state.shown; n < end; n++) {
-      var r = state.filtered[n];
-      var full = r.protocol === "http" ? r.ip + ":" + r.port : r.protocol + "://" + r.ip + ":" + r.port;
-      html += "<tr>"
-        + '<td class="proxy" data-copy="' + full + '">' + r.ip + ":" + r.port + "</td>"
-        + '<td class="proto">' + r.protocol + "</td>"
-        + "<td>" + tag(r.anon) + "</td>"
-        + "<td>" + (r.cc || "—") + "</td>"
-        + '<td class="' + (r.http ? "yes" : "no") + '">' + (r.http ? "✓" : "✗") + "</td>"
-        + '<td class="' + (r.https ? "yes" : "no") + '">' + (r.https ? "✓" : "✗") + "</td>";
-      for (var i = 0; i < SITES.length; i++) {
-        html += r.ok[i]
-          ? '<td class="site ok">' + r.msArr[i] + "</td>"
-          : '<td class="site na">·</td>';
-      }
-      html += "<td>" + uptimeCell(r.uptime, r.checks) + "</td>"
-        + "<td>" + r.age + " 天</td>"
-        + "<td>" + (r.exit || "—") + "</td>"
-        + '<td class="score">' + r.score + "</td>"
-        + "</tr>";
-    }
-    tbody.insertAdjacentHTML("beforeend", html);
-    state.shown = end;
-    $("more").style.display = state.shown < state.filtered.length ? "block" : "none";
-    $("more").textContent = "加载更多（剩余 " + (state.filtered.length - state.shown) + " 条）";
+    return {
+      q: $("q").value.trim().toLowerCase(),
+      protos: protos,
+      anon: $("anon").value,
+      cc: $("cc").value.trim().toLowerCase(),
+      maxms: parseInt($("maxms").value, 10) || 0,
+      dual: $("dual").checked,
+      minup: parseInt($("minup").value, 10) || 0,
+      mindays: parseInt($("mindays").value, 10) || 0,
+      minsites: parseInt($("minsites").value, 10) || 0,
+      req: req, max: max
+    };
   }
 
   function applyFilters() {
-    var q = $("q").value.trim().toLowerCase();
-    var proto = $("proto").value;
-    var anon = $("anon").value;
-    var cc = $("cc").value.trim().toLowerCase();
-    var minup = parseInt($("minup").value, 10) || 0;
-    var sort = $("sort").value;
-    var f = siteFilters();
-
-    var out = state.rows.filter(function (r) {
-      if (q && r.ip.indexOf(q) < 0 && (r.exit || "").indexOf(q) < 0) return false;
-      if (proto && r.protocol !== proto) return false;
-      if (anon && r.anon !== anon) return false;
-      if (cc && (r.cc || "").toLowerCase().indexOf(cc) < 0) return false;
-      if (minup > 0 && r.uptime < minup) return false;
+    var f = filters();
+    view = all.filter(function (r) {
+      if (f.q && r.ip.indexOf(f.q) < 0 && (r.exit || "").toLowerCase().indexOf(f.q) < 0
+          && (r.auth || "").indexOf(f.q) < 0) return false;
+      if (f.protos.length && f.protos.indexOf(r.protocol) < 0) return false;
+      if (f.anon && r.anon !== f.anon) return false;
+      if (f.cc && (r.cc || "").toLowerCase().indexOf(f.cc) < 0) return false;
+      if (f.dual && !(r.http && r.https)) return false;
+      if (f.maxms > 0 && (!r.ms || r.ms > f.maxms)) return false;
+      if (f.minup > 0 && r.uptime < f.minup) return false;
+      if (f.mindays > 0 && r.age < f.mindays) return false;
+      if (f.minsites > 0 && r.sites < f.minsites) return false;
       for (var i = 0; i < SITES.length; i++) {
         if (f.req[i] && !r.ok[i]) return false;
         if (f.max[i] > 0 && (!r.ok[i] || r.msArr[i] > f.max[i])) return false;
@@ -250,62 +388,199 @@
       return true;
     });
 
-    var cmp;
-    if (sort.indexOf("site:") === 0) {
-      var idx = parseInt(sort.slice(5), 10);
-      cmp = function (a, b) {
-        var am = a.ok[idx] ? a.msArr[idx] : 999999;
-        var bm = b.ok[idx] ? b.msArr[idx] : 999999;
-        return am - bm;
-      };
-    } else if (sort === "ms") {
-      cmp = function (a, b) { return (a.ms || 999999) - (b.ms || 999999); };
-    } else if (sort === "uptime") {
-      cmp = function (a, b) { return b.uptime - a.uptime || a.ms - b.ms; };
-    } else if (sort === "age") {
-      cmp = function (a, b) { return b.age - a.age || b.score - a.score; };
-    } else {
-      cmp = function (a, b) { return b.score - a.score || a.ms - b.ms; };
-    }
-    out.sort(cmp);
-
-    state.filtered = out;
-    state.shown = 0;
-    $("tbody").innerHTML = "";
-    $("count").textContent = "匹配 " + out.length + " / " + state.rows.length + " 条（共探测 "
-      + (state.meta ? state.meta.candidates : 0) + " 个候选，"
-      + (state.meta ? state.meta.upstream_unique : 0) + " 个上游去重地址）";
-    renderChunk();
+    view.sort(comparator());
+    $("count").innerHTML = "匹配 <b>" + view.length + "</b> / " + all.length + " 条";
+    $("space").style.height = (view.length * ROW_H) + "px";
+    $("scroll").scrollTop = 0;
+    lastRange.start = -1; lastRange.end = -1;
     syncHash(f);
+    scheduleRender(true);
   }
 
+  function comparator() {
+    var key = sort.key, dir = sort.dir;
+    var bySite = key.indexOf("site:") === 0 ? parseInt(key.slice(5), 10) : -1;
+    return function (a, b) {
+      var av, bv;
+      if (bySite >= 0) {
+        av = a.ok[bySite] ? a.msArr[bySite] : 1e9;
+        bv = b.ok[bySite] ? b.msArr[bySite] : 1e9;
+      } else if (key === "ip" || key === "cc" || key === "protocol" || key === "exit") {
+        av = (a[key] || "").toString(); bv = (b[key] || "").toString();
+        return av < bv ? -dir : av > bv ? dir : 0;
+      } else if (key === "anon") {
+        var rank = { elite: 0, anonymous: 1, transparent: 2, unknown: 3 };
+        av = rank[a.anon] !== undefined ? rank[a.anon] : 4;
+        bv = rank[b.anon] !== undefined ? rank[b.anon] : 4;
+      } else if (key === "http" || key === "https") {
+        av = a[key] ? 1 : 0; bv = b[key] ? 1 : 0;
+      } else {
+        av = a[key] || 0; bv = b[key] || 0;
+      }
+      if (av === bv) return (b.score - a.score);
+      return av < bv ? -dir : dir;
+    };
+  }
+
+  // ---------- 虚拟滚动 ----------
+  function scheduleRender(force) {
+    if (raf) return;
+    raf = requestAnimationFrame(function () { raf = 0; render(force); });
+  }
+
+  function render() {
+    var box = $("scroll");
+    var start = Math.max(0, Math.floor(box.scrollTop / ROW_H) - OVERSCAN);
+    var end = Math.min(view.length, Math.ceil((box.scrollTop + box.clientHeight) / ROW_H) + OVERSCAN);
+    if (start === lastRange.start && end === lastRange.end) return;
+    lastRange.start = start;
+    lastRange.end = end;
+    var html = "";
+    for (var i = start; i < end; i++) html += rowHtml(view[i]);
+    if (!view.length) html = '<div class="empty">没有匹配的代理，放宽一下筛选条件试试。</div>';
+    var rowsEl = $("rows");
+    rowsEl.style.transform = "translateY(" + (start * ROW_H) + "px)";
+    rowsEl.innerHTML = html;
+  }
+
+  function rowHtml(r) {
+    var addr = r.auth ? '<span class="lock" title="需要认证">🔑</span>' : "";
+    var h = '<div class="grid">';
+    h += '<div><span class="addr" data-copy="' + esc(fullAddr(r)) + '">'
+       + esc(r.ip + ":" + r.port) + "</span>" + addr + "</div>";
+    h += '<div class="proto">' + esc(r.protocol) + "</div>";
+    h += "<div>" + tag(r.anon) + "</div>";
+    h += "<div>" + esc(r.cc || "—") + "</div>";
+    h += '<div class="' + (r.http ? "yes" : "no") + '">' + (r.http ? "✓" : "✗") + "</div>";
+    h += '<div class="' + (r.https ? "yes" : "no") + '">' + (r.https ? "✓" : "✗") + "</div>";
+    for (var i = 0; i < SITES.length; i++) {
+      h += r.ok[i]
+        ? '<div class="' + latClass(r.msArr[i]) + '">' + r.msArr[i] + "</div>"
+        : '<div class="lat na">·</div>';
+    }
+    if (r.checks < 2) {
+      h += '<div style="color:var(--faint)">新</div>';
+    } else {
+      var pct = Math.round(r.uptime);
+      h += '<div><span class="up-bar"><i style="width:' + pct + '%"></i></span>' + pct + "%</div>";
+    }
+    h += "<div>" + r.age + " 天</div>";
+    h += '<div class="exit">' + esc(r.exit || "—") + "</div>";
+    h += '<div class="score">' + r.score + "</div>";
+    h += "</div>";
+    return h;
+  }
+
+  function tag(anon) {
+    var cls = ["elite", "anonymous", "transparent"].indexOf(anon) >= 0 ? anon : "unknown";
+    return '<span class="tag ' + cls + '">' + esc(anon) + "</span>";
+  }
+
+  // ---------- 统计卡 ----------
+  function buildCards() {
+    var n = all.length;
+    var http = all.filter(function (r) { return r.http; }).length;
+    var https = all.filter(function (r) { return r.https; }).length;
+    var cnIdx = SITES.map(function (s) { return s.region === "cn"; });
+    var cn = all.filter(function (r) {
+      for (var i = 0; i < SITES.length; i++) if (cnIdx[i] && r.ok[i]) return true;
+      return false;
+    }).length;
+    var elite = all.filter(function (r) { return r.anon === "elite"; }).length;
+    var multi = all.filter(function (r) { return r.sites >= 3; }).length;
+    var cards = [
+      ["可用代理", n, "个"],
+      ["HTTP", http, ""],
+      ["HTTPS", https, ""],
+      ["大陆可达", cn, ""],
+      ["高匿", elite, ""],
+      ["多站点 ≥3", multi, ""]
+    ];
+    $("cards").innerHTML = cards.map(function (c) {
+      return '<div class="card"><div class="k">' + c[0] + '</div><div class="v">'
+        + c[1] + (c[2] ? "<small>" + c[2] + "</small>" : "") + "</div></div>";
+    }).join("");
+  }
+
+  // ---------- 导出 ----------
+  function download(kind) {
+    var text, mime;
+    if (kind === "txt") {
+      text = view.map(fullAddr).join("\n") + "\n";
+      mime = "text/plain";
+    } else if (kind === "csv") {
+      var head = ["ip","port","protocol","auth","anon","country","http","https","latency_ms",
+                  "sites_ok","uptime_pct","age_days","exit_ip","score"];
+      SITES.forEach(function (s) { head.push("ok_" + s.id, "ms_" + s.id); });
+      text = head.join(",") + "\n";
+      text += view.map(function (r) {
+        var cells = [r.ip, r.port, r.protocol, r.auth || "", r.anon, r.cc || "",
+                     r.http ? 1 : 0, r.https ? 1 : 0, r.ms, r.sites, r.uptime, r.age,
+                     r.exit || "", r.score];
+        for (var i = 0; i < SITES.length; i++) cells.push(r.ok[i] ? 1 : 0, r.msArr[i]);
+        return cells.join(",");
+      }).join("\n") + "\n";
+      mime = "text/csv";
+    } else {
+      text = JSON.stringify(view, null, 0);
+      mime = "application/json";
+    }
+    var blob = new Blob([text], { type: mime });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "proxies." + kind;
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    toast("已导出 " + view.length + " 条");
+  }
+
+  function copyFiltered() {
+    var text = view.map(fullAddr).join("\n");
+    navigator.clipboard.writeText(text).then(
+      function () { toast("已复制 " + view.length + " 条"); },
+      function () { toast("复制失败"); }
+    );
+  }
+
+  // ---------- 状态同步 ----------
   function syncHash(f) {
-    var params = new URLSearchParams();
-    var q = $("q").value.trim();
-    if (q) params.set("q", q);
-    if ($("proto").value) params.set("proto", $("proto").value);
-    if ($("anon").value) params.set("anon", $("anon").value);
-    if ($("cc").value.trim()) params.set("cc", $("cc").value.trim());
-    if ($("minup").value !== "0") params.set("minup", $("minup").value);
-    if ($("sort").value !== "score") params.set("sort", $("sort").value);
+    var p = new URLSearchParams();
+    if (f.q) p.set("q", f.q);
+    if (f.protos.length) p.set("proto", f.protos.join(","));
+    if (f.anon) p.set("anon", f.anon);
+    if (f.cc) p.set("cc", f.cc);
+    if (f.maxms) p.set("maxms", f.maxms);
+    if (f.dual) p.set("dual", "1");
+    if (f.minup) p.set("minup", f.minup);
+    if (f.mindays) p.set("mindays", f.mindays);
+    if (f.minsites) p.set("minsites", f.minsites);
+    if (sort.key !== "score" || sort.dir !== -1) p.set("sort", sort.key + ":" + sort.dir);
     var sf = [];
     for (var i = 0; i < SITES.length; i++) {
       if (f.req[i] || f.max[i] > 0) sf.push(i + ":" + f.max[i]);
     }
-    if (sf.length) params.set("sf", sf.join(","));
-    var s = params.toString();
+    if (sf.length) p.set("sf", sf.join(","));
+    var s = p.toString();
     history.replaceState(null, "", s ? "?" + s : location.pathname);
   }
 
   function loadHash() {
-    var params = new URLSearchParams(location.search);
-    if (params.get("q")) $("q").value = params.get("q");
-    if (params.get("proto")) $("proto").value = params.get("proto");
-    if (params.get("anon")) $("anon").value = params.get("anon");
-    if (params.get("cc")) $("cc").value = params.get("cc");
-    if (params.get("minup")) $("minup").value = params.get("minup");
-    if (params.get("sort")) $("sort").value = params.get("sort");
-    var sf = params.get("sf");
+    var p = new URLSearchParams(location.search);
+    if (p.get("q")) $("q").value = p.get("q");
+    if (p.get("anon")) $("anon").value = p.get("anon");
+    if (p.get("cc")) $("cc").value = p.get("cc");
+    ["maxms", "minup", "mindays", "minsites"].forEach(function (k) {
+      if (p.get(k)) $(k).value = p.get(k);
+    });
+    if (p.get("dual") === "1") $("dual").checked = true;
+    var protos = p.get("proto");
+    if (protos) {
+      protos.split(",").forEach(function (name) {
+        var b = document.querySelector('.pchip[data-proto="' + name + '"]');
+        if (b) b.classList.add("on");
+      });
+    }
+    var sf = p.get("sf");
     if (sf) {
       sf.split(",").forEach(function (pair) {
         var bits = pair.split(":");
@@ -320,106 +595,116 @@
         }
       });
     }
-  }
-
-  function download(kind) {
-    var rows = state.filtered;
-    var text, mime;
-    if (kind === "txt") {
-      text = rows.map(function (r) {
-        return r.protocol === "http" ? r.ip + ":" + r.port : r.protocol + "://" + r.ip + ":" + r.port;
-      }).join("\n") + "\n";
-      mime = "text/plain";
-    } else if (kind === "csv") {
-      var head = ["ip","port","protocol","anon","country","http","https","latency_ms","sites_ok",
-                  "uptime_pct","age_days","exit_ip","score"];
-      SITES.forEach(function (s) { head.push("ok_" + s.id, "ms_" + s.id); });
-      text = head.join(",") + "\n";
-      text += rows.map(function (r) {
-        var cells = [r.ip, r.port, r.protocol, r.anon, r.cc || "", r.http ? 1 : 0, r.https ? 1 : 0,
-                     r.ms, r.sites, r.uptime, r.age, r.exit || "", r.score];
-        for (var i = 0; i < SITES.length; i++) cells.push(r.ok[i] ? 1 : 0, r.msArr[i]);
-        return cells.join(",");
-      }).join("\n") + "\n";
-      mime = "text/csv";
-    } else {
-      text = JSON.stringify(rows, null, 0);
-      mime = "application/json";
+    var s = p.get("sort");
+    if (s) {
+      var parts = s.split(":");
+      sort.key = parts[0];
+      sort.dir = parseInt(parts[1], 10) || -1;
     }
-    var blob = new Blob([text], { type: mime });
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "proxies." + kind;
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
 
+  // ---------- 预设 ----------
+  function resetFilters(keepPreset) {
+    $("q").value = ""; $("cc").value = ""; $("anon").value = "";
+    $("maxms").value = "0"; $("minup").value = "0"; $("dual").checked = false;
+    $("mindays").value = "0"; $("minsites").value = "0";
+    document.querySelectorAll(".pchip").forEach(function (b) { b.classList.remove("on"); });
+    document.querySelectorAll("[data-req]").forEach(function (el) { el.checked = false; });
+    document.querySelectorAll("[data-max]").forEach(function (el) { el.value = ""; });
+    if (!keepPreset) document.querySelectorAll(".preset").forEach(function (b) { b.classList.remove("on"); });
+  }
+
+  function applyPreset(name) {
+    resetFilters(true);
+    document.querySelectorAll(".preset").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-preset") === name);
+    });
+    if (name === "cn") {
+      var idx = SITES.findIndex(function (s) { return s.id === "baidu"; });
+      var cb = document.querySelector('[data-req="' + idx + '"]');
+      if (cb) cb.checked = true;
+    } else if (name === "elite") {
+      $("anon").value = "elite";
+    } else if (name === "multi") {
+      $("minsites").value = "3";
+    } else if (name === "dual") {
+      $("dual").checked = true;
+    } else if (name === "fast") {
+      $("maxms").value = "500";
+    }
+    applyFilters();
+  }
+
+  // ---------- 启动 ----------
   function bind() {
-    ["q", "proto", "anon", "cc", "minup", "sort"].forEach(function (id) {
-      $(id).addEventListener("input", applyFilters);
-      $(id).addEventListener("change", applyFilters);
+    ["q", "anon", "cc", "maxms", "minup", "mindays", "minsites", "dual"].forEach(function (id) {
+      var el = $(id);
+      el.addEventListener("input", debounce(applyFilters, 120));
+      el.addEventListener("change", applyFilters);
     });
-    $("reset").addEventListener("click", function () {
-      ["q", "cc"].forEach(function (id) { $(id).value = ""; });
-      ["proto", "anon"].forEach(function (id) { $(id).value = ""; });
-      $("minup").value = "0";
-      $("sort").value = "score";
-      document.querySelectorAll("[data-req]").forEach(function (el) { el.checked = false; });
-      document.querySelectorAll("[data-max]").forEach(function (el) { el.value = ""; });
-      applyFilters();
+    document.querySelectorAll(".pchip").forEach(function (b) {
+      b.addEventListener("click", function () { b.classList.toggle("on"); applyFilters(); });
     });
-    $("more").addEventListener("click", renderChunk);
-    document.querySelectorAll("[data-dl]").forEach(function (btn) {
-      btn.addEventListener("click", function () { download(btn.getAttribute("data-dl")); });
+    document.querySelectorAll(".preset").forEach(function (b) {
+      b.addEventListener("click", function () { applyPreset(b.getAttribute("data-preset")); });
     });
-    $("tbody").addEventListener("click", function (ev) {
+    $("reset").addEventListener("click", function () { resetFilters(false); applyFilters(); });
+    $("copy").addEventListener("click", copyFiltered);
+    document.querySelectorAll("[data-dl]").forEach(function (b) {
+      b.addEventListener("click", function () { download(b.getAttribute("data-dl")); });
+    });
+    $("scroll").addEventListener("scroll", function () { scheduleRender(false); }, { passive: true });
+    window.addEventListener("resize", function () { scheduleRender(false); });
+    $("rows").addEventListener("click", function (ev) {
       var cell = ev.target.closest("[data-copy]");
       if (!cell) return;
-      navigator.clipboard.writeText(cell.getAttribute("data-copy"));
-      var old = cell.textContent;
-      cell.textContent = "已复制";
-      setTimeout(function () { cell.textContent = old; }, 700);
+      navigator.clipboard.writeText(cell.getAttribute("data-copy")).then(function () {
+        toast("已复制 " + cell.getAttribute("data-copy"));
+      });
     });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "/" && document.activeElement !== $("q")) { ev.preventDefault(); $("q").focus(); }
+      if (ev.key === "Escape") { resetFilters(false); applyFilters(); }
+    });
+  }
+
+  function debounce(fn, ms) {
+    var t = 0;
+    return function () {
+      clearTimeout(t);
+      t = setTimeout(fn, ms);
+    };
   }
 
   function boot(data) {
-    state.meta = data;
+    meta = data;
     SITES = data.sites || [];
-    var rows = data.rows.map(function (arr) {
-      var r = {};
-      for (var i = 0; i < FIELDS.length; i++) r[FIELDS[i]] = arr[i];
-      r.ok = [];
-      r.msArr = [];
-      var parts = String(r.sms || "").split(",");
-      for (var j = 0; j < SITES.length; j++) {
-        r.ok.push(String(r.okmask || "").charAt(j) === "1");
-        r.msArr.push(parseInt(parts[j], 10) || 0);
-      }
-      return r;
-    });
-    state.rows = rows;
+    all = data.rows.map(decode);
+
+    layoutColumns();
+    buildHead();
+    buildSiteFilters();
 
     var seen = {};
-    rows.forEach(function (r) { if (r.cc) seen[r.cc] = 1; });
+    all.forEach(function (r) { if (r.cc) seen[r.cc] = 1; });
     Object.keys(seen).sort().forEach(function (c) {
       var opt = document.createElement("option");
       opt.value = c;
       $("cc-list").appendChild(opt);
     });
 
-    buildHead();
-    buildSiteFilters();
-    buildSort();
-
-    $("meta").innerHTML = "更新于 " + fmtDate(data.generated) + " · 可用 " + data.count
-      + " 个 · 候选 " + data.candidates + " 个 · 用时 " + data.duration_secs + "s · "
+    $("meta").innerHTML = "更新于 " + fmtDate(data.generated)
+      + " · 上游去重 " + data.upstream_unique + " 个 · 本轮探测 " + data.candidates
+      + " 个 · 用时 " + data.duration_secs + "s · "
       + '<a href="data/meta.json" target="_blank" rel="noreferrer">上游统计</a>';
+
     var parts = location.pathname.split("/").filter(Boolean);
     if (location.hostname.endsWith("github.io") && parts.length > 0) {
       $("rawrepo").href = "https://github.com/" + location.hostname.split(".")[0] + "/" + parts[0]
         + "/tree/data";
     }
 
+    buildCards();
     loadHash();
     bind();
     applyFilters();
@@ -429,8 +714,9 @@
     .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(boot)
     .catch(function (err) {
-      $("meta").textContent = "加载 data/index.json 失败：" + err.message
-        + "（本地打开时请用 http 服务，例如 python -m http.server）";
+      $("meta").textContent = "加载 data/index.json 失败：" + err.message;
+      $("rows").innerHTML = '<div class="empty">没有数据。<br>如果是本地打开，请用 '
+        + '<code>python -m http.server</code> 起一个 http 服务。</div>';
     });
 })();
 </script>

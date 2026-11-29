@@ -1,17 +1,39 @@
 # proxy-probe
 
-全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 每 6 小时拉取一批开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
+全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 每 6 小时拉取 49 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
 
 ## 支持范围
 
 | 维度 | 内容 |
 | --- | --- |
 | 代理协议 | `http`、`socks4`、`socks4a`、`socks5`、`socks5h`（自动从 `scheme://` 或源配置识别；同一 ip:port 不同协议算两条记录） |
+| 认证 | `user:pass@ip:port`，探测时带上，产物里保留 |
 | 探测站点 | `gstatic` `apple` `firefox` `gstatic-tls`（全球）· `miui` `baidu` `baidu-tls`（中国大陆） |
 | 每站点指标 | 是否连通（严格内容校验）+ 该站点延时（ms） |
 | 聚合指标 | 存活、HTTP 可用、HTTPS 可用、匿名等级、出口 IP、跨运行存活率、存活天数、综合评分 |
 
-注意：`http` / `https` 两列的含义是「这个代理想访问 http 站点 / https 站点是否可行」，与代理本身是 HTTP 还是 SOCKS 协议无关。SOCKS 代理同样测这两列。
+注意：`http` / `https` 两列的含义是「这个代理想访问 **http 站点** / **https 站点** 是否可行」，与代理本身是 HTTP 还是 SOCKS 协议无关。SOCKS 代理同样测这两列。
+
+## 上游配置（sources.toml）
+
+每行按这个顺序解析：
+
+1. **行内带 scheme**（`http://` / `socks4://` / `socks4a://` / `socks5://` / `socks5h://`）→ 以行内协议为准。所以 `monosans/all.txt`、`proxifly/all/data.txt` 这种混合列表**什么都不用配**，直接丢进去。
+2. **纯 `ip:port`**（或 `user:pass@ip:port`）→ 用该条目 `protocol` 字段的值作为默认协议，不写就是 `http`。
+3. **认证**：`user:pass@ip:port`，会自动带到探测请求和所有产物。
+
+```toml
+# 纯 ip:port 的 socks5 列表 → 必须声明默认协议
+[[source]]
+name = "TheSpeedX/socks5"
+url  = "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks5.txt"
+protocol = "socks5"
+
+# 混合列表 → 不用声明，行内 scheme 会覆盖
+[[source]]
+name = "monosans/all-mixed"
+url  = "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/all.txt"
+```
 
 ## 指标定义
 
@@ -33,18 +55,18 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `proxies.txt` | 每行一个：http 为 `ip:port`，socks 为 `socks5://ip:port` |
-| `proxies.csv` | 基础列 + 每站点两列 `ok_<site>`、`ms_<site>` |
+| `proxies.txt` | 每行一个：http 无认证为 `ip:port`，socks 为 `socks5://ip:port`，带认证为 `scheme://user:pass@ip:port` |
+| `proxies.csv` | 基础列（含 `protocol`、`auth`）+ 每站点两列 `ok_<site>`、`ms_<site>` |
 | `proxies.json` | 同上，`sites` 为对象数组 |
-| `proxies.db` | SQLite：`proxies` 表 + `site_results(ip,port,protocol,site,ok,ms)` 表 |
+| `proxies.db` | SQLite：`proxies` 表 + `site_results(ip,port,protocol,auth,site,ok,ms)` 表 |
 | `index.json` | 给网页用的列式索引，站点结果压成 `okmask`（如 `1101000`）和 `sms`（如 `209,0,622,...`） |
 | `meta.json` | 本轮耗时、候选数、站点表、每个上游源的成功/失败与条数 |
-| `state.jsonl` | 历史状态（`ip:port:protocol` 为键），**不要手动改** |
+| `state.jsonl` | 历史状态（键为 `user:pass@ip:port:protocol`），**不要手动改** |
 
 CSV 表头：
 
 ```
-ip,port,protocol,anon,country,http,https,latency_ms,sites_ok,uptime_pct,checks,first_seen,last_seen,exit_ip,score,ok_gstatic,ms_gstatic,...,ok_baidu-tls,ms_baidu-tls
+ip,port,protocol,auth,anon,country,http,https,latency_ms,sites_ok,uptime_pct,checks,first_seen,last_seen,exit_ip,score,ok_gstatic,ms_gstatic,...,ok_baidu-tls,ms_baidu-tls
 ```
 
 SQL 示例（同时能访问百度和 gstatic，且两者都 < 800ms）：
@@ -52,9 +74,9 @@ SQL 示例（同时能访问百度和 gstatic，且两者都 < 800ms）：
 ```sql
 SELECT p.* FROM proxies p
   JOIN site_results a ON a.ip=p.ip AND a.port=p.port AND a.protocol=p.protocol
-   AND a.site='baidu' AND a.ok=1 AND a.ms<800
+   AND a.auth=p.auth AND a.site='baidu' AND a.ok=1 AND a.ms<800
   JOIN site_results b ON b.ip=p.ip AND b.port=p.port AND b.protocol=p.protocol
-   AND b.site='gstatic' AND b.ok=1 AND b.ms<800
+   AND b.auth=p.auth AND b.site='gstatic' AND b.ok=1 AND b.ms<800
 ORDER BY p.score DESC;
 ```
 
@@ -67,17 +89,21 @@ https://cdn.jsdelivr.net/gh/<user>/<repo>@data/proxies.csv
 
 ## 网页
 
-- 每个站点一列，显示该站点延时；不通的显示 `·`。
-- 站点筛选：勾选 = 必须连通，填数字 = 该站点延时上限，可任意组合（勾多个是 AND）。
-- 排序：综合评分 / 延时中位数 / 存活率 / 存活天数 / 任一站点延时。
-- 导出：按当前筛选结果下载 txt / csv / json；筛选条件写进 URL，可直接分享。
+- **统计卡片**：可用总数、HTTP、HTTPS、大陆可达、高匿、多站点 ≥3。
+- **预设**一键切换：全部 / 大陆可达 / 高匿 / 多站点 / HTTP+HTTPS / 低延迟(<500ms)。
+- **站点矩阵**：每个站点一列显示延时，筛选时可勾选「必须连通」并填该站点延时上限，任意组合（AND）。
+- **更多筛选**：协议多选、匿名等级、国家、延时上限、存活率、存活天数、站点数、双栈、关键字（IP/出口/认证）。
+- **表头点击排序**，包括按任一站点延时排序。
+- **虚拟滚动**：只渲染可视区的行，几千条也不卡；筛选结果可变现为 txt/csv/json 或直接复制。
+- 筛选条件写进 URL，可直接分享；`/` 聚焦搜索，`Esc` 重置。
 
 ## 本地运行
 
 ```bash
 cargo build --release
+cargo test --release          # 解析器单测
 
-# 全量（十几万候选，视网络 10~40 分钟）
+# 全量（16 万候选，视网络 10~40 分钟）
 ./target/release/proxy-probe --out out --state out/state.jsonl
 
 # 小样本调试
@@ -127,11 +153,12 @@ python -m http.server -d site 8080
 ## 已知偏差
 
 1. **出口 IP 是 Azure 数据中心段**。很多代理会拒绝数据中心 IP，所以「死」里有一部分是「对我们死」。
-2. **匿名判定依赖公开回显端点**（httpbin.org，备用 echo.free.beeceptor.com）。httpbingo.org **不能用**：它前面挂着 fly.io 边缘代理，会给每个请求注入 `Via`/`X-Forwarded-For`，拿它判匿名会把所有代理误判成 transparent。另外大量代理对非特定域名直接返回 403/409，能拿到回显的样本很少，其余记 `unknown`。
+2. **匿名判定依赖公开回显端点**（httpbin.org，备用 echo.free.beeceptor.com）。httpbingo.org **不能用**：它前面挂着 fly.io 边缘代理，会给每个请求注入 `Via`/`X-Forwarded-For`，拿它判匿名会把所有代理误判成 transparent。大量代理对非特定域名直接返回 403/409，能拿到回显的样本很少，其余记 `unknown`。
 3. **内容真实性只能发现「明显的」劫持**。能正常返回但不老实的代理检测不出来。
-4. 实测约 1.9% 的 TCP 存活代理能通过严格内容校验，其中多数只通 1~3 个站点——这就是免费代理的真实水平。用站点筛选可以把「能同时访问百度和 gstatic」的挑出来。
+4. 实测约 2% 的 TCP 存活代理能通过严格内容校验，其中多数只通 1~3 个站点——这就是免费代理的真实水平。
 5. 上游附带的国家（proxifly 的 ISO 代码）是白拿的提示，未经校验，覆盖不全。
-6. 首次运行时存活率只有一次采样，页面显示「新」，跑几轮后才有意义。
+6. 免费列表里带认证的条目很少，实测样本里经常是 0；功能有，数据看运气。
+7. 首次运行时存活率只有一次采样，页面显示「新」，跑几轮后才有意义。
 
 ## 免责声明
 

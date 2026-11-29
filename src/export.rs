@@ -6,6 +6,7 @@ use anyhow::{Context, Result};
 use rusqlite::{params, Connection};
 use serde::Serialize;
 
+use crate::model::Key;
 use crate::probe::{SiteResult, SITES};
 use crate::state::State;
 
@@ -14,6 +15,7 @@ pub struct Row {
     pub ip: String,
     pub port: u16,
     pub protocol: String,
+    pub auth: Option<String>,
     pub anon: String,
     pub country: Option<String>,
     pub http: bool,
@@ -73,6 +75,7 @@ pub fn build_rows(state: &State, _now: i64) -> Vec<Row> {
                 ip: key.ip.clone(),
                 port: key.port,
                 protocol: key.protocol.clone(),
+                auth: key.auth.clone(),
                 anon: probe.anon.clone(),
                 country: rec.country.clone(),
                 http: probe.http_ok,
@@ -137,14 +140,20 @@ fn write_file(path: &str, bytes: &[u8]) -> Result<()> {
     std::fs::write(path, bytes).with_context(|| format!("write {path}"))
 }
 
+fn txt_line(row: &Row) -> String {
+    Key {
+        ip: row.ip.clone(),
+        port: row.port,
+        protocol: row.protocol.clone(),
+        auth: row.auth.clone(),
+    }
+    .txt_line()
+}
+
 fn write_txt(path: &str, rows: &[Row]) -> Result<()> {
     let mut file = std::fs::File::create(path)?;
     for row in rows {
-        if row.protocol == "http" {
-            writeln!(file, "{}:{}", row.ip, row.port)?;
-        } else {
-            writeln!(file, "{}://{}:{}", row.protocol, row.ip, row.port)?;
-        }
+        writeln!(file, "{}", txt_line(row))?;
     }
     Ok(())
 }
@@ -160,7 +169,7 @@ fn csv_escape(value: &str) -> String {
 fn write_csv(path: &str, rows: &[Row]) -> Result<()> {
     let mut file = std::fs::File::create(path)?;
     let mut header = String::from(
-        "ip,port,protocol,anon,country,http,https,latency_ms,sites_ok,uptime_pct,checks,first_seen,last_seen,exit_ip,score",
+        "ip,port,protocol,auth,anon,country,http,https,latency_ms,sites_ok,uptime_pct,checks,first_seen,last_seen,exit_ip,score",
     );
     for site in SITES {
         header.push_str(&format!(",ok_{0},ms_{0}", site.id));
@@ -169,10 +178,11 @@ fn write_csv(path: &str, rows: &[Row]) -> Result<()> {
 
     for row in rows {
         let mut line = format!(
-            "{},{},{},{},{},{},{},{},{},{:.2},{},{},{},{},{}",
+            "{},{},{},{},{},{},{},{},{},{},{:.2},{},{},{},{},{}",
             row.ip,
             row.port,
             row.protocol,
+            csv_escape(row.auth.as_deref().unwrap_or("")),
             row.anon,
             csv_escape(row.country.as_deref().unwrap_or("")),
             row.http as u8,
@@ -208,6 +218,7 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
             ip          TEXT    NOT NULL,
             port        INTEGER NOT NULL,
             protocol    TEXT    NOT NULL,
+            auth        TEXT    NOT NULL DEFAULT '',
             anon        TEXT    NOT NULL,
             country     TEXT,
             http        INTEGER NOT NULL,
@@ -220,7 +231,7 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
             last_seen   INTEGER NOT NULL,
             exit_ip     TEXT,
             score       INTEGER NOT NULL,
-            PRIMARY KEY (ip, port, protocol)
+            PRIMARY KEY (ip, port, protocol, auth)
         );
         CREATE INDEX idx_score    ON proxies(score DESC);
         CREATE INDEX idx_anon     ON proxies(anon);
@@ -231,10 +242,11 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
             ip       TEXT    NOT NULL,
             port     INTEGER NOT NULL,
             protocol TEXT    NOT NULL,
+            auth     TEXT    NOT NULL DEFAULT '',
             site     TEXT    NOT NULL,
             ok       INTEGER NOT NULL,
             ms       INTEGER NOT NULL,
-            PRIMARY KEY (ip, port, protocol, site)
+            PRIMARY KEY (ip, port, protocol, auth, site)
         );
         CREATE INDEX idx_site ON site_results(site, ok);",
     )?;
@@ -243,14 +255,15 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
     {
         let mut stmt = tx.prepare(
             "INSERT OR REPLACE INTO proxies
-             (ip, port, protocol, anon, country, http, https, latency_ms, sites_ok, uptime, checks, first_seen, last_seen, exit_ip, score)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+             (ip, port, protocol, auth, anon, country, http, https, latency_ms, sites_ok, uptime, checks, first_seen, last_seen, exit_ip, score)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
         )?;
         for row in rows {
             stmt.execute(params![
                 row.ip,
                 row.port,
                 row.protocol,
+                row.auth.as_deref().unwrap_or(""),
                 row.anon,
                 row.country.as_deref().unwrap_or(""),
                 row.http,
@@ -268,8 +281,8 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
     }
     {
         let mut stmt = tx.prepare(
-            "INSERT OR REPLACE INTO site_results (ip, port, protocol, site, ok, ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            "INSERT OR REPLACE INTO site_results (ip, port, protocol, auth, site, ok, ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         )?;
         for row in rows {
             for site in &row.sites {
@@ -277,6 +290,7 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
                     row.ip,
                     row.port,
                     row.protocol,
+                    row.auth.as_deref().unwrap_or(""),
                     site.site,
                     site.ok,
                     site.ms
@@ -292,8 +306,8 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
 /// 站点结果压成两个字符串列：位掩码 "1101000" 和逗号分隔的毫秒数。
 fn write_index(path: &str, rows: &[Row], meta: &Meta) -> Result<()> {
     let fields = [
-        "ip", "port", "protocol", "anon", "cc", "http", "https", "ms", "sites", "uptime", "checks",
-        "age", "exit", "score", "okmask", "sms",
+        "ip", "port", "protocol", "auth", "anon", "cc", "http", "https", "ms", "sites", "uptime",
+        "checks", "age", "exit", "score", "okmask", "sms",
     ];
     let now = meta.generated;
     let data: Vec<Vec<serde_json::Value>> = rows
@@ -314,6 +328,7 @@ fn write_index(path: &str, rows: &[Row], meta: &Meta) -> Result<()> {
                 serde_json::Value::String(row.ip.clone()),
                 serde_json::json!(row.port),
                 serde_json::Value::String(row.protocol.clone()),
+                serde_json::Value::String(row.auth.clone().unwrap_or_default()),
                 serde_json::Value::String(row.anon.clone()),
                 serde_json::Value::String(row.country.clone().unwrap_or_default()),
                 serde_json::json!(row.http as u8),
