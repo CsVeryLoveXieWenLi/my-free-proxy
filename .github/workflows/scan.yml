@@ -1,9 +1,8 @@
 name: scan
 
 on:
-  schedule:
-    # 每小时一次，错开整点减少排队延迟
-    - cron: "23 * * * *"
+  # 定时由外部触发（Upstash QStash 每小时调 workflow_dispatch）。
+  # GitHub 自带 schedule 是 best-effort，实测 9 个整点只跑了 1 次，所以拆掉了。
   workflow_dispatch:
     inputs:
       limit:
@@ -25,8 +24,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # 外部定时器（Cloudflare Cron / cron-job.org）和 GitHub 自带 schedule 都会触发这里。
-  # 如果 45 分钟内刚扫过就直接跳过，避免两套定时器重复跑。
+  # 如果 45 分钟内刚扫过就直接跳过：QStash 重试或手动连点两次时不会重复扫描。
   decide:
     runs-on: ubuntu-latest
     outputs:

@@ -7,7 +7,7 @@
 
 **在线筛选页：<https://csverylovexiewenli.github.io/my-free-proxy/>** · 数据直链：`https://raw.githubusercontent.com/CsVeryLoveXieWenLi/my-free-proxy/data/proxies.txt`
 
-全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 每小时拉取 79 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
+全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 由 Upstash QStash 每小时触发，拉取 79 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
 
 ## 支持范围
 
@@ -148,7 +148,7 @@ python -m http.server -d site 8080
 2. **Settings → Pages → Source 选「GitHub Actions」**（不是 branch）。
 3. **Settings → Actions → General → Workflow permissions 选「Read and write permissions」**。
 4. 手动跑一次 `scan`（Actions → scan → Run workflow），确认 `data` 分支和 Pages 都出来了。
-5. 之后 `cron: "23 * * * *"` 每小时自动执行（UTC，即北京时间每小时的第 23 分，可能延迟几分钟）。
+5. 定时触发用外部定时器（QStash / Cloudflare Cron / 任意常开机器），见 [infra/cron/README.md](infra/cron/README.md)。GitHub 自带的 `schedule` 是 best-effort，实测会丢任务，已移除。
 
 ## 为什么是两阶段
 
