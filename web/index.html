@@ -597,9 +597,12 @@
     }
     var s = p.get("sort");
     if (s) {
-      var parts = s.split(":");
-      sort.key = parts[0];
-      sort.dir = parseInt(parts[1], 10) || -1;
+      // 从右边切，因为站点键本身带冒号（site:3:-1）
+      var cut = s.lastIndexOf(":");
+      if (cut > 0) {
+        sort.key = s.slice(0, cut);
+        sort.dir = parseInt(s.slice(cut + 1), 10) || -1;
+      }
     }
   }
 
@@ -706,6 +709,7 @@
 
     buildCards();
     loadHash();
+    buildHead();
     bind();
     applyFilters();
   }
