@@ -89,6 +89,38 @@ name = "Thordata/all-http"
 url = "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/proxies/all.txt"
 
 [[source]]
+name = "B4RC0DE-TM/http-raw"
+url = "https://raw.githubusercontent.com/B4RC0DE-TM/proxy-list/main/HTTP.txt"
+
+[[source]]
+name = "proxifly/https"
+url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/https/data.txt"
+
+[[source]]
+name = "fyvri/http"
+url = "https://raw.githubusercontent.com/fyvri/fresh-proxy-list/archive/storage/classic/http.txt"
+
+[[source]]
+name = "hproxy/http"
+url = "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/http.txt"
+
+[[source]]
+name = "MADEVAL/http"
+url = "https://raw.githubusercontent.com/MADEVAL/free-proxy-list/main/http.txt"
+
+[[source]]
+name = "maximilianfeix/all-mixed"
+url = "https://raw.githubusercontent.com/maximilianfeix/free-proxy-list/main/all.txt"
+
+[[source]]
+name = "iplocate/all-mixed"
+url = "https://raw.githubusercontent.com/iplocate/free-proxy-list/main/all-proxies.txt"
+
+[[source]]
+name = "proxyscrape/http"
+url = "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=10000&country=all"
+
+[[source]]
 name = "proxy-list.download/http"
 url = "https://www.proxy-list.download/api/v1/get?type=http"
 
@@ -166,6 +198,36 @@ url = "https://raw.githubusercontent.com/Anonym0usWork1221/Free-Proxies/main/pro
 protocol = "socks4"
 
 [[source]]
+name = "fyvri/socks4"
+url = "https://raw.githubusercontent.com/fyvri/fresh-proxy-list/archive/storage/classic/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "B4RC0DE-TM/socks4"
+url = "https://raw.githubusercontent.com/B4RC0DE-TM/proxy-list/main/SOCKS4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "roosterkid/socks4"
+url = "https://raw.githubusercontent.com/roosterkid/openproxylist/main/SOCKS4_RAW.txt"
+protocol = "socks4"
+
+[[source]]
+name = "hproxy/socks4"
+url = "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "MADEVAL/socks4"
+url = "https://raw.githubusercontent.com/MADEVAL/free-proxy-list/main/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "proxyscrape/socks4"
+url = "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks4&timeout=10000&country=all"
+protocol = "socks4"
+
+[[source]]
 name = "jetkai/socks4"
 url = "https://raw.githubusercontent.com/jetkai/proxy-list/main/online-proxies/txt/proxies-socks4.txt"
 protocol = "socks4"
@@ -235,6 +297,36 @@ protocol = "socks5"
 [[source]]
 name = "Anonym0usWork1221/socks5"
 url = "https://raw.githubusercontent.com/Anonym0usWork1221/Free-Proxies/main/proxy_files/socks5_proxies.txt"
+protocol = "socks5"
+
+[[source]]
+name = "fyvri/socks5"
+url = "https://raw.githubusercontent.com/fyvri/fresh-proxy-list/archive/storage/classic/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "B4RC0DE-TM/socks5"
+url = "https://raw.githubusercontent.com/B4RC0DE-TM/proxy-list/main/SOCKS5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "hproxy/socks5"
+url = "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "MADEVAL/socks5"
+url = "https://raw.githubusercontent.com/MADEVAL/free-proxy-list/main/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "maximilianfeix/socks5"
+url = "https://raw.githubusercontent.com/maximilianfeix/free-proxy-list/main/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "proxyscrape/socks5"
+url = "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks5&timeout=10000&country=all"
 protocol = "socks5"
 
 [[source]]

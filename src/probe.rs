@@ -27,6 +27,8 @@ pub enum Expect {
     TrimEq(&'static str),
     /// 必须是响应的开头（robots.txt 这类固定文件）
     StartsWith(&'static str),
+    /// 必须包含某段独特文本
+    Contains(&'static str),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -46,6 +48,7 @@ pub struct Judge {
 /// 探测站点。前 4 个是全球性端点，后 3 个放在中国大陆，
 /// 这样「能不能访问国内站点」才有单独一列可筛。
 pub const SITES: &[Judge] = &[
+    // ---- 全球 ----
     Judge {
         id: "gstatic",
         url: "http://www.gstatic.com/generate_204",
@@ -74,9 +77,24 @@ pub const SITES: &[Judge] = &[
         proof: Proof::HttpsContent,
         expect: Expect::Status(204),
     },
+    // ---- 中国大陆 ----
     Judge {
         id: "miui",
         url: "http://connect.rom.miui.com/generate_204",
+        region: Region::Cn,
+        proof: Proof::LatencyOnly,
+        expect: Expect::Status(204),
+    },
+    Judge {
+        id: "hicloud",
+        url: "http://connectivitycheck.platform.hicloud.com/generate_204",
+        region: Region::Cn,
+        proof: Proof::LatencyOnly,
+        expect: Expect::Status(204),
+    },
+    Judge {
+        id: "vivo",
+        url: "http://wifi.vivo.com.cn/generate_204",
         region: Region::Cn,
         proof: Proof::LatencyOnly,
         expect: Expect::Status(204),
@@ -94,6 +112,20 @@ pub const SITES: &[Judge] = &[
         region: Region::Cn,
         proof: Proof::HttpsContent,
         expect: Expect::StartsWith("User-agent: Baiduspider"),
+    },
+    Judge {
+        id: "sina",
+        url: "http://www.sina.com.cn/robots.txt",
+        region: Region::Cn,
+        proof: Proof::HttpContent,
+        expect: Expect::Contains("sina.com.cn/sitemap/index.xml"),
+    },
+    Judge {
+        id: "sina-tls",
+        url: "https://www.sina.com.cn/robots.txt",
+        region: Region::Cn,
+        proof: Proof::HttpsContent,
+        expect: Expect::Contains("sina.com.cn/sitemap/index.xml"),
     },
 ];
 
@@ -245,8 +277,8 @@ pub async fn probe_one(key: &Key, egress: Option<&str>) -> Probe {
 
     let client = match reqwest::Client::builder()
         .proxy(proxy)
-        .timeout(Duration::from_secs(8))
-        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(6))
+        .connect_timeout(Duration::from_secs(4))
         // 关键：这批廉价代理基本发完一两个请求就断，若复用连接池里的旧连接，
         // 后续请求会全部失败（表现为"只通过 1 个 judge"）。
         .pool_max_idle_per_host(0)
@@ -288,7 +320,75 @@ fn site_order(key: &Key) -> Vec<usize> {
     (0..SITES.len()).map(|i| (start + i) % SITES.len()).collect()
 }
 
+struct JudgeOutcome {
+    index: usize,
+    ok: bool,
+    ms: u32,
+    proof: Proof,
+    tls_ok: bool,
+    mitm: bool,
+    error: Option<String>,
+}
+
+async fn probe_judge(client: &reqwest::Client, index: usize) -> JudgeOutcome {
+    let judge = &SITES[index];
+    let mut out = JudgeOutcome {
+        index,
+        ok: false,
+        ms: 0,
+        proof: judge.proof,
+        tls_ok: false,
+        mitm: false,
+        error: None,
+    };
+
+    let started = Instant::now();
+    match client.get(judge.url).send().await {
+        Ok(resp) => {
+            let status = resp.status().as_u16();
+            if matches!(judge.proof, Proof::HttpsContent) {
+                out.tls_ok = true;
+            }
+            match resp.text().await {
+                Ok(body) => {
+                    let elapsed = started.elapsed();
+                    let matched = match judge.expect {
+                        Expect::Status(code) => status == code && body.trim().is_empty(),
+                        Expect::TrimEq(text) => body.trim() == text,
+                        Expect::StartsWith(text) => body.starts_with(text),
+                        Expect::Contains(text) => body.contains(text),
+                    };
+                    if matched {
+                        out.ok = true;
+                        out.ms = elapsed.as_millis() as u32;
+                    } else {
+                        out.error = Some(format!("{}: status {} content mismatch", judge.id, status));
+                    }
+                }
+                Err(e) => out.error = Some(format!("{}: body {}", judge.id, err_kind(&e))),
+            }
+        }
+        Err(e) => {
+            if matches!(judge.proof, Proof::HttpsContent) && is_tls_error(&e) {
+                out.mitm = true;
+            }
+            out.error = Some(format!("{}: {}", judge.id, err_kind(&e)));
+        }
+    }
+    out
+}
+
+/// 站点并行探测（最多 3 条并发）。11 个站点串行时，一个挂死的代理能拖 88 秒。
 async fn site_pass(client: &reqwest::Client, key: &Key) -> Probe {
+    use futures::StreamExt;
+
+    let order = site_order(key);
+    let outcomes: Vec<JudgeOutcome> = futures::stream::iter(order)
+        .map(|index| probe_judge(client, index))
+        .buffer_unordered(3)
+        .collect()
+        .await;
+
     let mut sites: Vec<SiteResult> = SITES
         .iter()
         .map(|j| SiteResult {
@@ -297,52 +397,30 @@ async fn site_pass(client: &reqwest::Client, key: &Key) -> Probe {
             ms: 0,
         })
         .collect();
+
     let mut http_ok = false;
     let mut https_ok = false;
     let mut tls_ok = false;
     let mut mitm = false;
     let mut last_error: Option<String> = None;
 
-    for index in site_order(key) {
-        let judge = &SITES[index];
-        let started = Instant::now();
-        match client.get(judge.url).send().await {
-            Ok(resp) => {
-                let status = resp.status().as_u16();
-                if matches!(judge.proof, Proof::HttpsContent) {
-                    tls_ok = true;
-                }
-                match resp.text().await {
-                    Ok(body) => {
-                        let elapsed = started.elapsed();
-                        let matched = match judge.expect {
-                            Expect::Status(code) => status == code && body.trim().is_empty(),
-                            Expect::TrimEq(text) => body.trim() == text,
-                            Expect::StartsWith(text) => body.starts_with(text),
-                        };
-                        if matched {
-                            sites[index].ok = true;
-                            sites[index].ms = elapsed.as_millis() as u32;
-                            match judge.proof {
-                                Proof::HttpContent => http_ok = true,
-                                Proof::HttpsContent => https_ok = true,
-                                Proof::LatencyOnly => {}
-                            }
-                        } else {
-                            last_error =
-                                Some(format!("{}: status {} content mismatch", judge.id, status));
-                        }
-                    }
-                    Err(e) => {
-                        last_error = Some(format!("{}: body {}", judge.id, err_kind(&e)));
-                    }
-                }
-            }
-            Err(e) => {
-                if matches!(judge.proof, Proof::HttpsContent) && is_tls_error(&e) {
-                    mitm = true;
-                }
-                last_error = Some(format!("{}: {}", judge.id, err_kind(&e)));
+    for outcome in outcomes {
+        if outcome.tls_ok {
+            tls_ok = true;
+        }
+        if outcome.mitm {
+            mitm = true;
+        }
+        if let Some(err) = outcome.error {
+            last_error = Some(err);
+        }
+        if outcome.ok {
+            sites[outcome.index].ok = true;
+            sites[outcome.index].ms = outcome.ms;
+            match outcome.proof {
+                Proof::HttpContent => http_ok = true,
+                Proof::HttpsContent => https_ok = true,
+                Proof::LatencyOnly => {}
             }
         }
     }
@@ -358,7 +436,6 @@ async fn site_pass(client: &reqwest::Client, key: &Key) -> Probe {
         ..Default::default()
     }
 }
-
 struct EchoInfo {
     anon: String,
     leaks: Vec<String>,

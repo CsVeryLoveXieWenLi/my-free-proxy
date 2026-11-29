@@ -7,7 +7,7 @@
 
 **在线筛选页：<https://csverylovexiewenli.github.io/my-free-proxy/>** · 数据直链：`https://raw.githubusercontent.com/CsVeryLoveXieWenLi/my-free-proxy/data/proxies.txt`
 
-全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 每小时拉取 49 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
+全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 每小时拉取 69 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
 
 ## 支持范围
 
@@ -15,8 +15,8 @@
 | --- | --- |
 | 代理协议 | `http`、`socks4`、`socks4a`、`socks5`、`socks5h`（自动从 `scheme://` 或源配置识别；同一 ip:port 不同协议算两条记录） |
 | 认证 | `user:pass@ip:port`，探测时带上，产物里保留 |
-| 探测站点 | `gstatic` `apple` `firefox` `gstatic-tls`（全球）· `miui` `baidu` `baidu-tls`（中国大陆） |
-| 每站点指标 | 是否连通（严格内容校验）+ 该站点延时（ms） |
+| 探测站点 | `gstatic` `apple` `firefox` `gstatic-tls`（全球）· `miui` `hicloud` `vivo` `baidu` `baidu-tls` `sina` `sina-tls`（中国大陆） |
+| 每站点指标 | 是否连通（严格内容校验）+ 该站点延时（ms）；大陆 7 个测速点，可单独按「能访问国内站点」筛选 |
 | 聚合指标 | 存活、HTTP 可用、HTTPS 可用、匿名等级、出口 IP、跨运行存活率、存活天数、综合评分 |
 
 注意：`http` / `https` 两列的含义是「这个代理想访问 **http 站点** / **https 站点** 是否可行」，与代理本身是 HTTP 还是 SOCKS 协议无关。SOCKS 代理同样测这两列。
@@ -48,8 +48,8 @@ url  = "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/all.t
 | --- | --- |
 | 存活 | TCP 握手成功，**且**至少一个内容型站点严格通过 |
 | 内容真实性 | 逐字节/前缀比对固定内容（见下方「严格匹配」）；204 端点要求状态码正确**且 body 为空** |
-| HTTP | `apple` / `firefox` / `baidu` 任一通过（明文 HTTP 内容正确） |
-| HTTPS | `gstatic-tls` / `baidu-tls` 通过（HTTP 代理走 CONNECT + TLS 验链） |
+| HTTP | `apple` / `firefox` / `baidu` / `sina` 任一通过（明文 HTTP 内容正确） |
+| HTTPS | `gstatic-tls` / `baidu-tls` / `sina-tls` 通过（HTTP 代理走 CONNECT + TLS 验链） |
 | 匿名等级 | **只用明文 HTTP 判**：judge 回显请求头，出现 `X-Forwarded-For`/`Via`/`Forwarded` 等即 `anonymous`；其中含本机出口 IP 则 `transparent`；无痕迹 `elite`；拿不到回显记 `unknown` |
 | 存活率 | 本项目历史：`成功次数 / 探测次数`，跨运行累积 |
 | 综合评分 | `存活率×35 + 匿名×15 + 站点通过率×30 + 延时×20` |
@@ -124,7 +124,8 @@ cargo test --release          # 解析器单测
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
 | `--concurrency` | 1500 | TCP 快筛并发 |
-| `--probe-concurrency` | 400 | 完整探测并发 |
+| `--source-concurrency` | 6 | 上游列表拉取并发（几 MB 的大列表吃带宽，别开太大） |
+| `--probe-concurrency` | 500 | 完整探测并发（每站点并发 3 条） |
 | `--tcp-timeout-ms` | 3000 | TCP 超时 |
 | `--max-candidates` | 60000 | 单轮候选上限（超出则对新增地址等距采样） |
 | `--per-source-cap` | 25000 | 单个源最多采纳条数 |
@@ -167,6 +168,7 @@ python -m http.server -d site 8080
 3. **内容真实性只能发现「明显的」劫持**。能正常返回但不老实的代理检测不出来。
 4. 实测约 2% 的 TCP 存活代理能通过严格内容校验，其中多数只通 1~3 个站点——这就是免费代理的真实水平。
 5. 上游附带的国家是白拿的提示，已统一成两位 ISO 代码（`Libya` → `LY`），但未经校验、覆盖不全。
+6. 大陆测速点用的是 `miui` / `hicloud` / `vivo` 的 captive-portal 204，以及 `baidu` / `sina` 的 robots.txt（http + https）。它们测的是「从代理的出口能不能访问国内站点」，不代表国内用户体验。
 6. 免费列表里带认证的条目很少，实测样本里经常是 0；功能有，数据看运气。
 7. 首次运行时存活率只有一次采样，页面显示「新」，跑几轮后才有意义。
 

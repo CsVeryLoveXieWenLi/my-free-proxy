@@ -28,7 +28,7 @@ struct Args {
     #[arg(long, default_value_t = 1500)]
     concurrency: usize,
     /// 完整探测阶段并发
-    #[arg(long, default_value_t = 400)]
+    #[arg(long, default_value_t = 500)]
     probe_concurrency: usize,
     /// TCP 连接超时（毫秒）
     #[arg(long, default_value_t = 3000)]
@@ -45,8 +45,8 @@ struct Args {
     /// 代理从上游消失后仍继续跟踪的天数
     #[arg(long, default_value_t = 6)]
     grace_days: i64,
-    /// 上游列表拉取并发
-    #[arg(long, default_value_t = 12)]
+    /// 上游列表拉取并发（大列表吃带宽，别开太大）
+    #[arg(long, default_value_t = 6)]
     source_concurrency: usize,
 }
 

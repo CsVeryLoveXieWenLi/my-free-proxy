@@ -63,51 +63,20 @@ pub fn load_config(path: &str) -> Result<Vec<SourceCfg>> {
 
 pub async fn fetch_all(cfgs: &[SourceCfg], concurrency: usize, per_source_cap: usize) -> FetchResult {
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(120))
         .connect_timeout(Duration::from_secs(10))
+        // 大列表走 CDN 压缩时偶发解码失败（body decode error），直接拿原文最稳
+        .no_gzip()
+        .no_brotli()
+        .no_deflate()
         .user_agent("proxy-probe/0.2 (+https://github.com)")
         .build()
         .expect("build source client");
 
-    let results = futures::stream::iter(cfgs.iter().map(|cfg| {
-        let client = client.clone();
-        async move {
-            let default_protocol = normalize_protocol(cfg.protocol.as_deref().unwrap_or("http"));
-            let outcome = match client.get(&cfg.url).send().await {
-                Ok(resp) if resp.status().is_success() => match resp.text().await {
-                    Ok(body) => Ok(match cfg.format.as_deref() {
-                        Some("proxifly") => parse_proxifly_json(&body),
-                        _ => parse_lines(&body, &default_protocol),
-                    }),
-                    Err(e) => Err(format!("body: {e}")),
-                },
-                Ok(resp) => Err(format!("status {}", resp.status().as_u16())),
-                Err(e) => Err(format!("{e}")),
-            };
-
-            match outcome {
-                Ok(parsed) => {
-                    let capped: Vec<_> = parsed.into_iter().take(per_source_cap).collect();
-                    let stat = SourceStat {
-                        name: cfg.name.clone(),
-                        url: cfg.url.clone(),
-                        count: capped.len(),
-                        error: None,
-                    };
-                    (stat, capped)
-                }
-                Err(e) => (
-                    SourceStat {
-                        name: cfg.name.clone(),
-                        url: cfg.url.clone(),
-                        count: 0,
-                        error: Some(e),
-                    },
-                    Vec::new(),
-                ),
-            }
-        }
-    }))
+    let results = futures::stream::iter(
+        cfgs.iter()
+            .map(|cfg| fetch_one(&client, cfg, per_source_cap)),
+    )
     .buffer_unordered(concurrency.max(1))
     .collect::<Vec<_>>()
     .await;
@@ -132,6 +101,62 @@ pub async fn fetch_all(cfgs: &[SourceCfg], concurrency: usize, per_source_cap: u
         countries,
         stats,
     }
+}
+
+/// 单个源：失败重试一次。几 MB 的大列表偶尔会被中途掐断（body decode 错误）。
+async fn fetch_one(
+    client: &reqwest::Client,
+    cfg: &SourceCfg,
+    per_source_cap: usize,
+) -> (SourceStat, Vec<(Key, Option<String>)>) {
+    let default_protocol = normalize_protocol(cfg.protocol.as_deref().unwrap_or("http"));
+    let mut last_error = String::from("unknown");
+
+    for attempt in 0..2 {
+        let outcome = match client.get(&cfg.url).send().await {
+            Ok(resp) if resp.status().is_success() => match resp.text().await {
+                Ok(body) => Ok(body),
+                Err(e) => Err(format!("body: {e}")),
+            },
+            Ok(resp) => Err(format!("status {}", resp.status().as_u16())),
+            Err(e) => Err(format!("{e}")),
+        };
+
+        match outcome {
+            Ok(body) => {
+                let parsed: Vec<_> = match cfg.format.as_deref() {
+                    Some("proxifly") => parse_proxifly_json(&body),
+                    _ => parse_lines(&body, &default_protocol),
+                }
+                .into_iter()
+                .take(per_source_cap)
+                .collect();
+                let stat = SourceStat {
+                    name: cfg.name.clone(),
+                    url: cfg.url.clone(),
+                    count: parsed.len(),
+                    error: None,
+                };
+                return (stat, parsed);
+            }
+            Err(err) => {
+                last_error = err;
+                if attempt == 0 {
+                    tokio::time::sleep(Duration::from_millis(800)).await;
+                }
+            }
+        }
+    }
+
+    (
+        SourceStat {
+            name: cfg.name.clone(),
+            url: cfg.url.clone(),
+            count: 0,
+            error: Some(last_error),
+        },
+        Vec::new(),
+    )
 }
 
 pub fn normalize_protocol(raw: &str) -> String {
