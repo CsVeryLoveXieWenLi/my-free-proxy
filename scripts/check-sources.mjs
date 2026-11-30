@@ -216,27 +216,33 @@ const byProto = {};
 let failed = 0, empty = 0, total = 0;
 
 for (const row of rows) {
-  if (row.error || row.code !== "200") {
-    failed++;
-    continue;
-  }
-  if (!row.parsed || !row.parsed.length) {
-    empty++;
-    continue;
-  }
+  if (row.error || row.code !== "200") { failed++; continue; }
+  if (!row.parsed || !row.parsed.length) { empty++; continue; }
+
+  let fresh = 0;
+  const ports = new Map();
   for (const p of row.parsed) {
+    ports.set(p.port, (ports.get(p.port) || 0) + 1);
     const key = p.host + ":" + p.port + ":" + p.protocol;
     if (seen.has(key)) continue;
     seen.add(key);
     byProto[p.protocol] = (byProto[p.protocol] || 0) + 1;
     total++;
+    fresh++;
+  }
+  row.fresh = fresh;
+
+  // 随机生成的假列表特征：端口分布极均匀
+  if (row.parsed.length >= 100000) {
+    const top = Math.max(...ports.values());
+    row.portShare = top / row.parsed.length;
   }
 }
 
 if (!QUIET) {
   const w = Math.max(...rows.map((r) => r.cfg.name.length), 10);
   console.log(
-    "源".padEnd(w) + "  code   bytes      parsed    time"
+    "源".padEnd(w) + "  code   bytes      parsed     新增     time"
   );
   for (const row of rows) {
     const name = row.cfg.name.padEnd(w);
@@ -247,7 +253,8 @@ if (!QUIET) {
     console.log(
       name + "  " + row.code.padStart(4) + "   " +
       String(row.bytes).padStart(8) + "   " +
-      String(row.parsed.length).padStart(6) + "    " + row.ms + "ms"
+      String(row.parsed.length).padStart(7) + "   " +
+      String(row.fresh).padStart(7) + "    " + row.ms + "ms"
     );
   }
   console.log("");
@@ -261,5 +268,18 @@ console.log(
 console.log(
   "协议分布: " + Object.keys(byProto).map((k) => k + " " + byProto[k]).join(", ")
 );
+
+// 防坑：单源贡献过大 / 端口分布过于均匀，都可能是随机生成或历史归档
+const suspects = rows.filter((r) => r.fresh > 150000 || (r.portShare !== undefined && r.portShare < 0.12));
+if (suspects.length) {
+  console.log("");
+  console.log("⚠ 可疑来源（建议抽查，别直接加进 sources.toml）：");
+  for (const s of suspects) {
+    const why = s.portShare !== undefined && s.portShare < 0.12
+      ? "端口分布过于均匀（最大端口仅占 " + Math.round(s.portShare * 100) + "%），疑似随机生成"
+      : "单源新增 " + s.fresh + " 条，体量异常";
+    console.log("  " + s.cfg.name + " — " + why);
+  }
+}
 
 process.exit(failed > cfgs.length / 2 ? 1 : 0);
