@@ -137,6 +137,34 @@ name = "rix4uni/fresh"
 url = "https://raw.githubusercontent.com/rix4uni/fresh-proxy-list/main/proxylist.txt"
 
 [[source]]
+name = "6yyn/http"
+url = "https://raw.githubusercontent.com/6yyn/free-proxy-list/main/proxies.txt"
+
+[[source]]
+name = "Dahono/http"
+url = "https://raw.githubusercontent.com/Dahono-com/free-proxy-list/main/proxies/http.txt"
+
+[[source]]
+name = "FusionProxies/http"
+url = "https://raw.githubusercontent.com/FusionProxies/free-proxy-list/main/proxies/http.txt"
+
+[[source]]
+name = "MrMarble/http"
+url = "https://raw.githubusercontent.com/MrMarble/proxy-list/main/http.txt"
+
+[[source]]
+name = "MrMarble/https"
+url = "https://raw.githubusercontent.com/MrMarble/proxy-list/main/https.txt"
+
+[[source]]
+name = "proxmint/http"
+url = "https://raw.githubusercontent.com/proxmint/free-proxy-list/main/proxies/http.txt"
+
+[[source]]
+name = "proxyscrape/http-v4"
+url = "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=http&proxy_format=protocolipport&format=text"
+
+[[source]]
 name = "proxy-list.download/http"
 url = "https://www.proxy-list.download/api/v1/get?type=http"
 
@@ -259,6 +287,31 @@ url = "https://raw.githubusercontent.com/Vann-Dev/proxy-list/main/proxies/socks4
 protocol = "socks4"
 
 [[source]]
+name = "Dahono/socks4"
+url = "https://raw.githubusercontent.com/Dahono-com/free-proxy-list/main/proxies/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "FusionProxies/socks4"
+url = "https://raw.githubusercontent.com/FusionProxies/free-proxy-list/main/proxies/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "MrMarble/socks4"
+url = "https://raw.githubusercontent.com/MrMarble/proxy-list/main/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "proxmint/socks4"
+url = "https://raw.githubusercontent.com/proxmint/free-proxy-list/main/proxies/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "proxyscrape/socks4-v4"
+url = "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=socks4&proxy_format=protocolipport&format=text"
+protocol = "socks4"
+
+[[source]]
 name = "jetkai/socks4"
 url = "https://raw.githubusercontent.com/jetkai/proxy-list/main/online-proxies/txt/proxies-socks4.txt"
 protocol = "socks4"
@@ -373,6 +426,31 @@ protocol = "socks5"
 [[source]]
 name = "Vann-Dev/socks5"
 url = "https://raw.githubusercontent.com/Vann-Dev/proxy-list/main/proxies/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "Dahono/socks5"
+url = "https://raw.githubusercontent.com/Dahono-com/free-proxy-list/main/proxies/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "FusionProxies/socks5"
+url = "https://raw.githubusercontent.com/FusionProxies/free-proxy-list/main/proxies/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "MrMarble/socks5"
+url = "https://raw.githubusercontent.com/MrMarble/proxy-list/main/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "proxmint/socks5"
+url = "https://raw.githubusercontent.com/proxmint/free-proxy-list/main/proxies/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "proxyscrape/socks5-v4"
+url = "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=socks5&proxy_format=protocolipport&format=text"
 protocol = "socks5"
 
 [[source]]

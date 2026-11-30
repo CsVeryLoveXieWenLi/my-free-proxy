@@ -7,7 +7,7 @@
 
 **在线筛选页：<https://csverylovexiewenli.github.io/my-free-proxy/>** · 数据直链：`https://raw.githubusercontent.com/CsVeryLoveXieWenLi/my-free-proxy/data/proxies.txt`
 
-全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 由 Upstash QStash 每小时触发，拉取 79 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
+全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 由 Upstash QStash 每小时触发，拉取 96 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
 
 ## 支持范围
 
@@ -168,6 +168,21 @@ python -m http.server -d site 8080
 
 > 早先版本用的是「排序后等距取」，而集合本身是按 ip:port 排好序的，等于**每小时都在测同一批 6 万个**，
 > 剩下 57 万永远轮不到。现在换成带种子的哈希排序，24 万/轮 × 约 3 轮能覆盖完整池子。
+
+## 加源 / 校验源（不用编译）
+
+改 `sources.toml` 不需要重新编译，用这个脚本几十秒就能验证「能不能拉到 + 能不能解析」：
+
+```bash
+node scripts/check-sources.mjs                 # 直连
+node scripts/check-sources.mjs --proxy socks5h://127.0.0.1:10808   # 走本地代理
+node scripts/check-sources.mjs --concurrency 8 --timeout 90
+```
+
+输出每个源的 HTTP 状态、字节数、解析出的地址数，最后汇总去重后的总量和协议分布。
+解析规则和 Rust 端完全一致（scheme → 协议、`user:pass@`、`#片段`、公网地址过滤）。
+
+推 `sources.toml` 时 `.github/workflows/sources-check.yml` 也会自动跑一遍同样的检查。
 
 ## 为什么是两阶段
 
