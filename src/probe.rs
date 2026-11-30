@@ -136,11 +136,36 @@ pub const SITES: &[Judge] = &[
 /// 误判成 transparent。httpbin.org 的头部是干净的。
 const ECHO_JUDGES: &[&str] = &["http://httpbin.org/get", "http://echo.free.beeceptor.com/"];
 
+/// 走代理访问，拿到的是「代理出口 IP」的地理信息。
+/// 因为是每个代理各自一条请求，源 IP 不同，不会撞上 ip-api 的 45 次/分钟限制。
+const GEO_JUDGE: &str = "http://ip-api.com/json/?fields=status,country,countryCode,region,regionName,city,isp,org,as,query";
+
 const EGRESS_ENDPOINTS: &[&str] = &[
     "http://api.ipify.org",
     "http://checkip.amazonaws.com",
     "http://httpbin.org/ip",
 ];
+
+/// 通过代理自身访问 ip-api 得到的地理/归属信息。
+/// 失败就是 None，不写假数据。
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub struct Geo {
+    /// ISO 国家代码，如 "US"
+    #[serde(default)]
+    pub country: Option<String>,
+    #[serde(default)]
+    pub region: Option<String>,
+    #[serde(default)]
+    pub city: Option<String>,
+    /// 运营商 / 归属，作为「来源」展示
+    #[serde(default)]
+    pub isp: Option<String>,
+    #[serde(default)]
+    pub asn: Option<String>,
+    /// ip-api 看到的出口 IP，可作为 echo 失败时的兜底
+    #[serde(default)]
+    pub exit_ip: Option<String>,
+}
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct SiteResult {
@@ -162,6 +187,8 @@ pub struct Probe {
     pub exit_ip: Option<String>,
     pub tls_ok: bool,
     pub mitm: bool,
+    #[serde(default)]
+    pub geo: Option<Geo>,
     pub error: Option<String>,
 }
 
@@ -184,6 +211,7 @@ impl Default for Probe {
             exit_ip: None,
             tls_ok: false,
             mitm: false,
+            geo: None,
             error: None,
         }
     }
@@ -298,6 +326,13 @@ pub async fn probe_one(key: &Key, egress: Option<&str>) -> Probe {
     let mut probe = site_pass(&client, key).await;
 
     if probe.alive {
+        // 先查地理信息（顺便兜底出口 IP），再判匿名；两者都跑不通就都留空
+        if let Some(geo) = geo_pass(&client).await {
+            if probe.exit_ip.is_none() {
+                probe.exit_ip = geo.exit_ip.clone();
+            }
+            probe.geo = Some(geo);
+        }
         if let Some(info) = echo_pass(&client, egress).await {
             probe.anon = info.anon;
             probe.leaks = info.leaks;
@@ -436,6 +471,44 @@ async fn site_pass(client: &reqwest::Client, key: &Key) -> Probe {
         ..Default::default()
     }
 }
+async fn geo_pass(client: &reqwest::Client) -> Option<Geo> {
+    // 这条请求比 judge 慢，单独放宽超时（慢代理经常 3~8 秒）
+    let resp = client
+        .get(GEO_JUDGE)
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await
+        .ok()?;
+    let text = resp.text().await.ok()?;
+    let json: serde_json::Value = serde_json::from_str(&text).ok()?;
+
+    if json.get("status").and_then(|v| v.as_str()) != Some("success") {
+        return None;
+    }
+
+    let field = |key: &str| -> Option<String> {
+        json.get(key)
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string())
+    };
+
+    let geo = Geo {
+        country: field("countryCode").or_else(|| field("country")),
+        region: field("regionName"),
+        city: field("city"),
+        isp: field("isp").or_else(|| field("org")),
+        asn: field("as"),
+        exit_ip: field("query"),
+    };
+
+    if geo.country.is_none() && geo.isp.is_none() && geo.region.is_none() {
+        return None;
+    }
+    Some(geo)
+}
+
 struct EchoInfo {
     anon: String,
     leaks: Vec<String>,

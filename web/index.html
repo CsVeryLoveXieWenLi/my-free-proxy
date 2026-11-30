@@ -241,6 +241,7 @@
   .up .bar-bg i { display: block; height: 100%; border-radius: 2px; background: var(--ok); }
   .score { color: var(--accent); font-weight: 620; }
   .exit { color: var(--faint); font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 11px; }
+  .isp { color: var(--dim); font-size: 11.5px; }
 
   /* ---------- 移动端卡片 ---------- */
   .cards { display: none; position: absolute; top: 0; left: 0; right: 0; will-change: transform; }
@@ -429,8 +430,10 @@
 <script>
 (function () {
   "use strict";
-  var FIELDS = ["ip","port","protocol","auth","anon","cc","http","https","ms","sites","uptime",
-                "checks","age","exit","score","okmask","sms"];
+  var FIELDS = ["ip","port","protocol","auth","anon","cc","region","isp","http","https","ms",
+                "sites","uptime","checks","age","exit","score","okmask","sms"];
+  // 地区/来源两列只在宽屏显示（窄屏仍然可以搜索、也都在导出文件里）
+  var showGeo = window.innerWidth >= 1560;
   var ROW_H = 34, CARD_H = 104, OVERSCAN = 8;
   var SITES = [];
   var all = [], view = [];
@@ -492,18 +495,25 @@
 
   // ---------- 布局 ----------
   function layoutColumns() {
-    var cols = ["158px", "54px", "96px", "70px", "52px", "52px"];
-    for (var i = 0; i < SITES.length; i++) cols.push("56px");
-    cols = cols.concat(["78px", "50px", "100px", "54px"]);
+    var cols = ["150px", "54px", "88px", "58px"];
+    if (showGeo) cols = cols.concat(["74px", "96px"]);
+    cols = cols.concat(["48px", "48px"]);
+    for (var i = 0; i < SITES.length; i++) cols.push("50px");
+    cols = cols.concat(["72px", "44px", "92px", "48px"]);
     document.documentElement.style.setProperty("--cols", cols.join(" "));
   }
 
   function buildHead() {
     var defs = [
       { key: "ip", label: "代理" }, { key: "protocol", label: "协议" },
-      { key: "anon", label: "匿名" }, { key: "cc", label: "国家" },
-      { key: "http", label: "HTTP" }, { key: "https", label: "HTTPS" }
+      { key: "anon", label: "匿名" }, { key: "cc", label: "国家" }
     ];
+    if (showGeo) {
+      defs.push({ key: "region", label: "地区" });
+      defs.push({ key: "isp", label: "来源" });
+    }
+    defs.push({ key: "http", label: "HTTP" });
+    defs.push({ key: "https", label: "HTTPS" });
     var html = "";
     defs.forEach(function (d) { html += headCell(d.key, d.label, ""); });
     SITES.forEach(function (s, i) {
@@ -605,7 +615,8 @@
     var f = filters();
     view = all.filter(function (r) {
       if (f.q && r.ip.indexOf(f.q) < 0 && (r.exit || "").toLowerCase().indexOf(f.q) < 0
-          && (r.auth || "").indexOf(f.q) < 0) return false;
+          && (r.auth || "").indexOf(f.q) < 0 && (r.region || "").toLowerCase().indexOf(f.q) < 0
+          && (r.isp || "").toLowerCase().indexOf(f.q) < 0) return false;
       if (f.protos.length && f.protos.indexOf(r.protocol) < 0) return false;
       if (f.anon && r.anon !== f.anon) return false;
       if (f.cc && r.cc !== f.cc) return false;
@@ -696,6 +707,10 @@
     h += '<div class="proto">' + esc(r.protocol) + "</div>";
     h += '<div><span class="anon ' + esc(r.anon) + '"><i></i>' + esc(r.anon) + "</span></div>";
     h += "<div>" + esc(r.cc || "—") + "</div>";
+    if (showGeo) {
+      h += '<div title="' + esc(r.region || "") + '">' + esc(r.region || "—") + "</div>";
+      h += '<div class="isp" title="' + esc(r.isp || "") + '">' + esc(r.isp || "—") + "</div>";
+    }
     h += '<div class="' + (r.http ? "yes" : "no") + '">' + (r.http ? "✓" : "✗") + "</div>";
     h += '<div class="' + (r.https ? "yes" : "no") + '">' + (r.https ? "✓" : "✗") + "</div>";
     for (var i = 0; i < SITES.length; i++) {
@@ -721,7 +736,9 @@
        + '<span class="score">' + r.score + "</span></div>";
     h += '<div class="m2"><span class="proto">' + esc(r.protocol) + "</span>"
        + '<span class="anon ' + esc(r.anon) + '"><i></i>' + esc(r.anon) + "</span>"
-       + "<span>" + esc(r.cc || "—") + "</span>"
+       + "<span>" + esc(r.cc || "—") + (r.region ? " · " + esc(r.region) : "") + "</span>"
+       + '<span style="color:var(--faint);overflow:hidden;text-overflow:ellipsis;max-width:96px">'
+       + esc(r.isp || "") + "</span>"
        + '<span class="' + (r.http ? "yes" : "no") + '">HTTP</span>'
        + '<span class="' + (r.https ? "yes" : "no") + '">HTTPS</span>'
        + '<span style="margin-left:auto;color:var(--faint)">'
@@ -788,11 +805,12 @@
     var text, mime;
     if (kind === "txt") { text = view.map(fullAddr).join("\n") + "\n"; mime = "text/plain"; }
     else if (kind === "csv") {
-      var head = ["ip","port","protocol","auth","anon","country","http","https","latency_ms",
-                  "sites_ok","uptime_pct","age_days","exit_ip","score"];
+      var head = ["ip","port","protocol","auth","anon","country","region","isp","http","https",
+                  "latency_ms","sites_ok","uptime_pct","age_days","exit_ip","score"];
       SITES.forEach(function (s) { head.push("ok_" + s.id, "ms_" + s.id); });
       text = head.join(",") + "\n" + view.map(function (r) {
         var cells = [r.ip, r.port, r.protocol, r.auth || "", r.anon, r.cc || "",
+                     r.region || "", r.isp || "",
                      r.http ? 1 : 0, r.https ? 1 : 0, r.ms, r.sites, r.uptime, r.age,
                      r.exit || "", r.score];
         for (var i = 0; i < SITES.length; i++) cells.push(r.ok[i] ? 1 : 0, r.msArr[i]);
@@ -961,7 +979,20 @@
       render();
     };
     if (mq.addEventListener) mq.addEventListener("change", onChange);
-    window.addEventListener("resize", function () { scheduleRender(); });
+    window.addEventListener("resize", debounce(function () {
+      if (!meta) return;
+      var next = window.innerWidth >= 1560;
+      if (next !== showGeo) {
+        showGeo = next;
+        layoutColumns();
+        buildHead();
+        lastRange.start = -1;
+        lastRange.end = -1;
+        render();
+      } else {
+        scheduleRender();
+      }
+    }, 120));
     if (window.ResizeObserver) {
       new ResizeObserver(function () { lastRange.start = -1; lastRange.end = -1; render(); }).observe($("scroll"));
     }

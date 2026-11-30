@@ -1,6 +1,9 @@
 //! 上游列表拉取与解析。支持 http / socks4 / socks4a / socks5 / socks5h 混合列表。
+//!
+//! 这里只负责「地址 + 协议 + 认证」，不再采纳上游自带的国家/地区——
+//! 那些字段格式混乱且不可信，改由探测阶段通过代理自身访问 ip-api 获取。
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::net::IpAddr;
 use std::time::Duration;
 
@@ -20,7 +23,7 @@ pub struct SourcesFile {
 pub struct SourceCfg {
     pub name: String,
     pub url: String,
-    /// "lines"（默认）或 "proxifly"（带 geolocation 的 JSON）
+    /// "lines"（默认）或 "proxifly"（JSON）
     #[serde(default)]
     pub format: Option<String>,
     /// 该列表默认协议，行内带 scheme 时以行为准
@@ -33,12 +36,6 @@ struct ProxiflyEntry {
     protocol: Option<String>,
     ip: String,
     port: u16,
-    geolocation: Option<ProxiflyGeo>,
-}
-
-#[derive(Deserialize)]
-struct ProxiflyGeo {
-    country: Option<String>,
 }
 
 pub struct SourceStat {
@@ -50,8 +47,6 @@ pub struct SourceStat {
 
 pub struct FetchResult {
     pub proxies: BTreeSet<Key>,
-    /// 部分源会附带 "ip:port:国家"，白拿的地理信息
-    pub countries: HashMap<Key, String>,
     pub stats: Vec<SourceStat>,
 }
 
@@ -79,7 +74,6 @@ pub async fn fetch_all(
         .expect("build source client");
 
     let mut proxies: BTreeSet<Key> = BTreeSet::new();
-    let mut countries: HashMap<Key, String> = HashMap::new();
     let mut stats: Vec<SourceStat> = Vec::with_capacity(cfgs.len());
 
     // 边下边并：池子到了上限就停止插入，内存和后续处理都不会被撑爆
@@ -91,12 +85,9 @@ pub async fn fetch_all(
 
     while let Some((stat, parsed)) = stream.next().await {
         if proxies.len() < max_upstream {
-            for (key, country) in parsed {
+            for key in parsed {
                 if proxies.len() >= max_upstream {
                     break;
-                }
-                if let Some(c) = country {
-                    countries.entry(key.clone()).or_insert(c);
                 }
                 proxies.insert(key);
             }
@@ -106,19 +97,15 @@ pub async fn fetch_all(
 
     stats.sort_by(|a, b| b.count.cmp(&a.count));
 
-    FetchResult {
-        proxies,
-        countries,
-        stats,
-    }
+    FetchResult { proxies, stats }
 }
 
-/// 单个源：失败重试一次。几 MB 的大列表偶尔会被中途掐断（body decode 错误）。
+/// 单个源：失败重试两次。几 MB 的列表在慢链路上很容易被中途掐断。
 async fn fetch_one(
     client: &reqwest::Client,
     cfg: &SourceCfg,
     per_source_cap: usize,
-) -> (SourceStat, Vec<(Key, Option<String>)>) {
+) -> (SourceStat, Vec<Key>) {
     let default_protocol = normalize_protocol(cfg.protocol.as_deref().unwrap_or("http"));
     let mut last_error = String::from("unknown");
 
@@ -134,7 +121,7 @@ async fn fetch_one(
 
         match outcome {
             Ok(body) => {
-                let parsed: Vec<_> = match cfg.format.as_deref() {
+                let parsed = match cfg.format.as_deref() {
                     Some("proxifly") => parse_proxifly_json(&body, per_source_cap),
                     _ => parse_lines(&body, &default_protocol, per_source_cap),
                 };
@@ -148,9 +135,9 @@ async fn fetch_one(
             }
             Err(err) => {
                 last_error = err;
-                // 几 MB 的列表在慢链路上很容易被掐断，退避重试两次
                 if attempt < 2 {
-                    tokio::time::sleep(Duration::from_millis(if attempt == 0 { 800 } else { 2500 })).await;
+                    tokio::time::sleep(Duration::from_millis(if attempt == 0 { 800 } else { 2500 }))
+                        .await;
                 }
             }
         }
@@ -178,7 +165,7 @@ pub fn normalize_protocol(raw: &str) -> String {
     .to_string()
 }
 
-fn parse_proxifly_json(body: &str, cap: usize) -> Vec<(Key, Option<String>)> {
+fn parse_proxifly_json(body: &str, cap: usize) -> Vec<Key> {
     let Ok(items) = serde_json::from_str::<Vec<ProxiflyEntry>>(body) else {
         return Vec::new();
     };
@@ -191,24 +178,20 @@ fn parse_proxifly_json(body: &str, cap: usize) -> Vec<(Key, Option<String>)> {
                 return None;
             }
             let protocol = normalize_protocol(entry.protocol.as_deref().unwrap_or("http"));
-            let country = entry
-                .geolocation
-                .and_then(|geo| geo.country)
-                .and_then(|c| crate::country::normalize(&c));
-            Some((Key::new(ip.to_string(), entry.port, protocol, None), country))
+            Some(Key::new(ip.to_string(), entry.port, protocol, None))
         })
         .collect()
 }
 
 /// 逐行解析：吃掉 scheme、注释、CSV 尾巴，只保留合法的公网 ip:port。
-pub fn parse_lines(body: &str, default_protocol: &str, cap: usize) -> Vec<(Key, Option<String>)> {
+pub fn parse_lines(body: &str, default_protocol: &str, cap: usize) -> Vec<Key> {
     let mut out = Vec::new();
     for line in body.lines() {
         if out.len() >= cap {
             break;
         }
-        if let Some(item) = parse_one(line, default_protocol) {
-            out.push(item);
+        if let Some(key) = parse_one(line, default_protocol) {
+            out.push(key);
         }
     }
     out
@@ -232,7 +215,7 @@ fn split_scheme(token: &str) -> (Option<&str>, &str) {
     (None, token)
 }
 
-fn parse_one(raw: &str, default_protocol: &str) -> Option<(Key, Option<String>)> {
+fn parse_one(raw: &str, default_protocol: &str) -> Option<Key> {
     let line = raw.trim();
     if line.is_empty() || line.starts_with('#') || line.starts_with("//") {
         return None;
@@ -250,7 +233,7 @@ fn parse_one(raw: &str, default_protocol: &str) -> Option<(Key, Option<String>)>
     // 支持 user:pass@ip:port
     let (auth, host_port) = split_auth(token);
 
-    let (host, port, tail) = split_host_port(host_port)?;
+    let (host, port) = split_host_port(host_port)?;
     if port == 0 {
         return None;
     }
@@ -264,10 +247,7 @@ fn parse_one(raw: &str, default_protocol: &str) -> Option<(Key, Option<String>)>
         None => default_protocol.to_string(),
     };
 
-    Some((
-        Key::new(ip.to_string(), port, protocol, auth),
-        country_hint(&tail),
-    ))
+    Some(Key::new(ip.to_string(), port, protocol, auth))
 }
 
 /// 拆出 "user:pass@host:port" 里的认证部分。
@@ -281,16 +261,12 @@ fn split_auth(token: &str) -> (Option<String>, &str) {
     }
 }
 
-fn split_host_port(s: &str) -> Option<(String, u16, String)> {
+fn split_host_port(s: &str) -> Option<(String, u16)> {
     if let Some(rest) = s.strip_prefix('[') {
         let (host, after) = rest.split_once(']')?;
-        let after = after.strip_prefix(':')?;
-        let (port, tail) = match after.split_once(':') {
-            Some((p, t)) => (p, t),
-            None => (after, ""),
-        };
-        let port: u16 = port.parse().ok()?;
-        return Some((host.to_string(), port, tail.to_string()));
+        let port = after.strip_prefix(':')?;
+        let port: u16 = port.split(':').next()?.parse().ok()?;
+        return Some((host.to_string(), port));
     }
 
     let parts: Vec<&str> = s.split(':').collect();
@@ -298,21 +274,7 @@ fn split_host_port(s: &str) -> Option<(String, u16, String)> {
         return None;
     }
     let port: u16 = parts[1].parse().ok()?;
-    Some((parts[0].to_string(), port, parts[2..].join(":")))
-}
-
-fn country_hint(tail: &str) -> Option<String> {
-    let text = tail.trim().trim_matches(|c: char| c == '"' || c == '\'');
-    if text.is_empty() || text.len() > 40 {
-        return None;
-    }
-    let acceptable = text.chars().all(|c| {
-        c.is_ascii_alphabetic() || matches!(c, ' ' | '-' | '.' | '(' | ')' | ',' | '\'' | '/')
-    });
-    if !acceptable {
-        return None;
-    }
-    crate::country::normalize(text)
+    Some((parts[0].to_string(), port))
 }
 
 fn is_public(ip: &IpAddr) -> bool {
@@ -344,7 +306,7 @@ mod tests {
     use super::*;
 
     fn first(line: &str, default: &str) -> Option<Key> {
-        parse_lines(line, default, usize::MAX).into_iter().next().map(|(k, _)| k)
+        parse_lines(line, default, usize::MAX).into_iter().next()
     }
 
     #[test]
@@ -377,11 +339,10 @@ mod tests {
     }
 
     #[test]
-    fn country_suffix_is_kept() {
+    fn country_suffix_is_ignored() {
         let parsed = parse_lines("1.2.3.4:8080:Libya", "http", usize::MAX);
         assert_eq!(parsed.len(), 1);
-        // 上游给的是国名，统一成 ISO 代码
-        assert_eq!(parsed[0].1.as_deref(), Some("LY"));
+        assert_eq!(parsed[0].port, 8080);
     }
 
     #[test]

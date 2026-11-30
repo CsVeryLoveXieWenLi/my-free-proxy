@@ -19,9 +19,6 @@ pub struct Record {
     pub ok: u32,
     #[serde(default)]
     pub streak: u32,
-    /// 上游附带的归属地提示（不一定准确，仅用于筛选）
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub country: Option<String>,
     #[serde(default)]
     pub probe: Option<Probe>,
 }

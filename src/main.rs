@@ -63,7 +63,6 @@ fn select_candidates(pool: Vec<Key>, state: &state::State, cap: usize, seed: u64
     selected
 }
 
-mod country;
 mod export;
 mod model;
 mod probe;
@@ -145,11 +144,7 @@ async fn main() -> Result<()> {
 
     let cfgs = sources::load_config(&args.sources)?;
     eprintln!("fetching {} sources...", cfgs.len());
-    let sources::FetchResult {
-        proxies,
-        countries,
-        stats,
-    } = sources::fetch_all(
+    let sources::FetchResult { proxies, stats } = sources::fetch_all(
         &cfgs,
         args.source_concurrency,
         args.per_source_cap,
@@ -193,14 +188,11 @@ async fn main() -> Result<()> {
     let candidates = select_candidates(pool, &state, cap, seed);
 
     for key in &candidates {
-        let rec = state.map.entry(key.clone()).or_insert_with(|| state::Record {
+        state.map.entry(key.clone()).or_insert_with(|| state::Record {
             first_seen: now_ts,
             last_seen: now_ts,
             ..Default::default()
         });
-        if rec.country.is_none() {
-            rec.country = countries.get(key).cloned();
-        }
     }
 
     eprintln!(

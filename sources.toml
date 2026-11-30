@@ -150,7 +150,7 @@ url = "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/all.tx
 name = "proxifly/all-mixed"
 url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/all/data.txt"
 
-# 带 geolocation 的 JSON，能白拿国家代码
+# JSON 格式（geolocation 字段不再采纳，只取地址）
 [[source]]
 name = "proxifly/all-json"
 url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/all/data.json"

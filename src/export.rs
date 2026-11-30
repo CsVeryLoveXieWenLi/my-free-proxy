@@ -18,6 +18,8 @@ pub struct Row {
     pub auth: Option<String>,
     pub anon: String,
     pub country: Option<String>,
+    pub region: Option<String>,
+    pub isp: Option<String>,
     pub http: bool,
     pub https: bool,
     pub latency_ms: u32,
@@ -77,7 +79,9 @@ pub fn build_rows(state: &State, _now: i64) -> Vec<Row> {
                 protocol: key.protocol.clone(),
                 auth: key.auth.clone(),
                 anon: probe.anon.clone(),
-                country: rec.country.clone(),
+                country: probe.geo.as_ref().and_then(|g| g.country.clone()),
+                region: probe.geo.as_ref().and_then(|g| g.region.clone()),
+                isp: probe.geo.as_ref().and_then(|g| g.isp.clone()),
                 http: probe.http_ok,
                 https: probe.https_ok,
                 latency_ms: ms,
@@ -169,7 +173,7 @@ fn csv_escape(value: &str) -> String {
 fn write_csv(path: &str, rows: &[Row]) -> Result<()> {
     let mut file = std::fs::File::create(path)?;
     let mut header = String::from(
-        "ip,port,protocol,auth,anon,country,http,https,latency_ms,sites_ok,uptime_pct,checks,first_seen,last_seen,exit_ip,score",
+        "ip,port,protocol,auth,anon,country,region,isp,http,https,latency_ms,sites_ok,uptime_pct,checks,first_seen,last_seen,exit_ip,score",
     );
     for site in SITES {
         header.push_str(&format!(",ok_{0},ms_{0}", site.id));
@@ -177,25 +181,29 @@ fn write_csv(path: &str, rows: &[Row]) -> Result<()> {
     writeln!(file, "{header}")?;
 
     for row in rows {
-        let mut line = format!(
-            "{},{},{},{},{},{},{},{},{},{},{:.2},{},{},{},{},{}",
-            row.ip,
-            row.port,
-            row.protocol,
+        let mut cols: Vec<String> = vec![
+            row.ip.clone(),
+            row.port.to_string(),
+            row.protocol.clone(),
             csv_escape(row.auth.as_deref().unwrap_or("")),
-            row.anon,
+            row.anon.clone(),
             csv_escape(row.country.as_deref().unwrap_or("")),
-            row.http as u8,
-            row.https as u8,
-            row.latency_ms,
-            row.sites_ok,
-            row.uptime * 100.0,
-            row.checks,
-            row.first_seen,
-            row.last_seen,
+            csv_escape(row.region.as_deref().unwrap_or("")),
+            csv_escape(row.isp.as_deref().unwrap_or("")),
+            (row.http as u8).to_string(),
+            (row.https as u8).to_string(),
+            row.latency_ms.to_string(),
+            row.sites_ok.to_string(),
+            format!("{:.2}", row.uptime * 100.0),
+            row.checks.to_string(),
+            row.first_seen.to_string(),
+            row.last_seen.to_string(),
             csv_escape(row.exit_ip.as_deref().unwrap_or("")),
-            row.score
-        );
+            row.score.to_string(),
+        ];
+        let mut line = cols.join(",");
+        cols.clear();
+
         for site in &row.sites {
             line.push_str(&format!(",{},{}", site.ok as u8, site.ms));
         }
@@ -221,6 +229,8 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
             auth        TEXT    NOT NULL DEFAULT '',
             anon        TEXT    NOT NULL,
             country     TEXT,
+            region      TEXT,
+            isp         TEXT,
             http        INTEGER NOT NULL,
             https       INTEGER NOT NULL,
             latency_ms  INTEGER NOT NULL,
@@ -255,8 +265,8 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
     {
         let mut stmt = tx.prepare(
             "INSERT OR REPLACE INTO proxies
-             (ip, port, protocol, auth, anon, country, http, https, latency_ms, sites_ok, uptime, checks, first_seen, last_seen, exit_ip, score)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+             (ip, port, protocol, auth, anon, country, region, isp, http, https, latency_ms, sites_ok, uptime, checks, first_seen, last_seen, exit_ip, score)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
         )?;
         for row in rows {
             stmt.execute(params![
@@ -266,6 +276,8 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
                 row.auth.as_deref().unwrap_or(""),
                 row.anon,
                 row.country.as_deref().unwrap_or(""),
+                row.region.as_deref().unwrap_or(""),
+                row.isp.as_deref().unwrap_or(""),
                 row.http,
                 row.https,
                 row.latency_ms,
@@ -306,8 +318,8 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
 /// 站点结果压成两个字符串列：位掩码 "1101000" 和逗号分隔的毫秒数。
 fn write_index(path: &str, rows: &[Row], meta: &Meta) -> Result<()> {
     let fields = [
-        "ip", "port", "protocol", "auth", "anon", "cc", "http", "https", "ms", "sites", "uptime",
-        "checks", "age", "exit", "score", "okmask", "sms",
+        "ip", "port", "protocol", "auth", "anon", "cc", "region", "isp", "http", "https", "ms",
+        "sites", "uptime", "checks", "age", "exit", "score", "okmask", "sms",
     ];
     let now = meta.generated;
     let data: Vec<Vec<serde_json::Value>> = rows
@@ -331,6 +343,8 @@ fn write_index(path: &str, rows: &[Row], meta: &Meta) -> Result<()> {
                 serde_json::Value::String(row.auth.clone().unwrap_or_default()),
                 serde_json::Value::String(row.anon.clone()),
                 serde_json::Value::String(row.country.clone().unwrap_or_default()),
+                serde_json::Value::String(row.region.clone().unwrap_or_default()),
+                serde_json::Value::String(row.isp.clone().unwrap_or_default()),
                 serde_json::json!(row.http as u8),
                 serde_json::json!(row.https as u8),
                 serde_json::json!(row.latency_ms),
