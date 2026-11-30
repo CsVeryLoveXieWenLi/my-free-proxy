@@ -8,5 +8,5 @@ WORKFLOW = "scan.yml"
 BRANCH = "master"
 
 [triggers]
-# 每小时第 5 分钟触发；GitHub 那边有 45 分钟新鲜度守卫，不会重复扫描
+# 每小时第 5 分钟触发；GitHub 那边有 2 分钟新鲜度守卫，不会重复扫描
 crons = ["5 * * * *"]

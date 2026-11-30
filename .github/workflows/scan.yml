@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # 如果 45 分钟内刚扫过就直接跳过：QStash 重试或手动连点两次时不会重复扫描。
+  # 如果 2 分钟内刚扫过就直接跳过：只挡住外部定时器短时重发两次，正常调度不会被拦。
   decide:
     runs-on: ubuntu-latest
     outputs:
@@ -42,7 +42,7 @@ jobs:
             gen=$(jq -r '.generated // 0' data/meta.json)
             age=$(( $(date +%s) - gen ))
             echo "last scan: ${age}s ago"
-            if [ "${age}" -lt 2700 ]; then
+            if [ "${age}" -lt 120 ]; then
               echo "run=false" >> "$GITHUB_OUTPUT"
               echo "fresh enough, skipping"
               exit 0
