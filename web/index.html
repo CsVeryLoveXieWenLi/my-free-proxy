@@ -1330,9 +1330,11 @@
       + '<button class="btn mini ghost d-close" id="closeDetail" aria-label="关闭">✕</button>'
       + "</div>";
 
-    var tlsTag = r.tls
-      ? '<span class="tag ok" title="TLS 握手成功">TLS ✓</span>'
-      : '<span class="tag no" title="TLS 握手失败">TLS ✗</span>';
+    var tlsTag = r.tls === null
+      ? ""
+      : (r.tls
+        ? '<span class="tag ok" title="TLS 握手成功">TLS ✓</span>'
+        : '<span class="tag no" title="TLS 握手失败">TLS ✗</span>');
     html += '<div class="d-tags">'
       + '<span class="tag ' + (r.http ? "ok" : "no") + '">HTTP ' + (r.http ? "✓" : "✗") + "</span>"
       + '<span class="tag ' + (r.https ? "ok" : "no") + '">HTTPS ' + (r.https ? "✓" : "✗") + "</span>"
@@ -1884,7 +1886,10 @@
       r.auth = r.auth || "";
       r.cc = r.cc || ""; r.region = r.region || ""; r.city = r.city || "";
       r.isp = r.isp || ""; r.asn = r.asn || ""; r.exit = r.exit || "";
-      r.http = !!r.http; r.https = !!r.https; r.tls = !!r.tls; r.mitm = !!r.mitm;
+      r.http = !!r.http; r.https = !!r.https;
+      // 旧版 index.json 没有 tls/mitm 字段：保持 null（未知），别误显示成 TLS ✗
+      r.tls = (r.tls === 0 || r.tls === 1) ? !!r.tls : null;
+      r.mitm = (r.mitm === 0 || r.mitm === 1) ? !!r.mitm : false;
       r.checks = +r.checks || 0; r.streak = +r.streak || 0; r.age = +r.age || 0;
       r.uptime = +r.uptime || 0; r.ms = +r.ms || 0; r.score = +r.score || 0; r.sites = +r.sites || 0;
       r.ok = []; r.msArr = []; r.cnAny = false;
