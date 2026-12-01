@@ -7,7 +7,7 @@
 
 **在线筛选页：<https://csverylovexiewenli.github.io/my-free-proxy/>** · 数据直链：`https://raw.githubusercontent.com/CsVeryLoveXieWenLi/my-free-proxy/data/proxies.txt`
 
-全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 由 Upstash QStash 每小时触发，拉取 108 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
+全网免费代理的**定时探测 + 多维打分**项目：GitHub Actions 由 Upstash QStash 每小时触发，拉取 107 个开源列表（HTTP / SOCKS4 / SOCKS4A / SOCKS5 / SOCKS5H，含带认证的条目），去重后逐个探测**每个站点**的连通性和延时，产出 txt/csv/json/sqlite，并同步到 GitHub Pages 供按站点组合筛选。
 
 ## 支持范围
 
@@ -225,7 +225,7 @@ node scripts/check-sources.mjs --concurrency 8 --timeout 90
 | MADEVAL/https | 67,069 | 1,379 |
 | adasd223/socks5 | 500 | 260 |
 
-16 万行的大列表一条新地址都贡献不出来——它们和 fyvri / MADEVAL / rix4uni / MuRongPIG 是同一批扫描结果的不同镜像。所以这次只合并了**确有新增、且体积合理**的 12 个源（openproxylist、proxy-list.download、MADEVAL/https、adasd223、zloi-user/https、ALIILAPRO/socks4），没有把 15MB/小时的重复大列表塞进来；源总数从 96 增加到 **108**，去重池从 63.8 万增加到 **约 64.7 万**（其中约 6.4k 来自把单源上限从 30 万放宽到 40 万，rix4uni 那个 30.7 万行的文件终于能完整吃下）。
+16 万行的大列表一条新地址都贡献不出来——它们和 fyvri / MADEVAL / rix4uni / MuRongPIG 是同一批扫描结果的不同镜像。所以这次只合并了**确有新增、且体积合理**的 12 个源（openproxylist、proxy-list.download、MADEVAL/https、adasd223、zloi-user/https、ALIILAPRO/socks4），没有把 15MB/小时的重复大列表塞进来；源总数从 96 增加到 **107**（顺手删掉一个重复 URL 的源），去重池从 63.8 万增加到 **约 64.7 万**（其中约 6.4k 来自把单源上限从 30 万放宽到 40 万，rix4uni 那个 30.7 万行的文件终于能完整吃下）。
 
 > 如果目标是"池子再上一个量级"，只加列表是做不到的，需要换维度：给已知 IP 扩展常见端口、或接入独立扫描源/付费 API。这属于策略变更，等确认后再做。
 

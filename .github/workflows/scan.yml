@@ -82,6 +82,17 @@ jobs:
           ref: data
           path: data
 
+      # data 分支存在但 state.jsonl 没恢复，说明上面那步失败了。
+      # 继续跑会用空 state，把所有 uptime/first_seen 清零并发布出去；宁可让 job 失败。
+      - name: Verify state restore
+        run: |
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            if [ ! -f data/state.jsonl ]; then
+              echo "data branch exists but data/state.jsonl is missing (checkout failed?)" >&2
+              exit 1
+            fi
+          fi
+
       - name: Scan
         env:
           LIMIT: ${{ inputs.limit }}

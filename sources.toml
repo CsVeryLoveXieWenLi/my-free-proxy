@@ -89,10 +89,6 @@ name = "Thordata/all-http"
 url = "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/proxies/all.txt"
 
 [[source]]
-name = "B4RC0DE-TM/http-raw"
-url = "https://raw.githubusercontent.com/B4RC0DE-TM/proxy-list/main/HTTP.txt"
-
-[[source]]
 name = "proxifly/https"
 url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/https/data.txt"
 
