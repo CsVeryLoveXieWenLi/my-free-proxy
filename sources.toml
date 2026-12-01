@@ -89,10 +89,6 @@ name = "Thordata/all-http"
 url = "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/proxies/all.txt"
 
 [[source]]
-name = "B4RC0DE-TM/http-raw"
-url = "https://raw.githubusercontent.com/B4RC0DE-TM/proxy-list/main/HTTP.txt"
-
-[[source]]
 name = "proxifly/https"
 url = "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/https/data.txt"
 
@@ -457,3 +453,60 @@ protocol = "socks5"
 name = "jetkai/socks5"
 url = "https://raw.githubusercontent.com/jetkai/proxy-list/main/online-proxies/txt/proxies-socks5.txt"
 protocol = "socks5"
+
+# ---------- 2026-12 扩充：每个源都经过 check-sources 校验 ----------
+
+[[source]]
+name = "openproxylist/http"
+url = "https://openproxylist.xyz/http.txt"
+
+[[source]]
+name = "openproxylist/socks4"
+url = "https://openproxylist.xyz/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "openproxylist/socks5"
+url = "https://openproxylist.xyz/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "pld/socks4"
+url = "https://www.proxy-list.download/api/v1/get?type=socks4"
+protocol = "socks4"
+
+[[source]]
+name = "pld/socks5"
+url = "https://www.proxy-list.download/api/v1/get?type=socks5"
+protocol = "socks5"
+
+[[source]]
+name = "pld/https"
+url = "https://www.proxy-list.download/api/v1/get?type=https"
+
+[[source]]
+name = "MADEVAL/https"
+url = "https://raw.githubusercontent.com/MADEVAL/free-proxy-list/main/https.txt"
+
+[[source]]
+name = "adasd223/http"
+url = "https://raw.githubusercontent.com/adasd223/free-proxy-api-list/main/http.txt"
+
+[[source]]
+name = "adasd223/socks4"
+url = "https://raw.githubusercontent.com/adasd223/free-proxy-api-list/main/socks4.txt"
+protocol = "socks4"
+
+[[source]]
+name = "adasd223/socks5"
+url = "https://raw.githubusercontent.com/adasd223/free-proxy-api-list/main/socks5.txt"
+protocol = "socks5"
+
+[[source]]
+name = "zloi-user/https"
+url = "https://raw.githubusercontent.com/zloi-user/hideip.me/main/https.txt"
+
+[[source]]
+name = "ALIILAPRO/socks4"
+url = "https://raw.githubusercontent.com/ALIILAPRO/Proxy/main/socks4.txt"
+protocol = "socks4"

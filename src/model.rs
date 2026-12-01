@@ -14,7 +14,12 @@ pub struct Key {
 }
 
 impl Key {
-    pub fn new(ip: impl Into<String>, port: u16, protocol: impl Into<String>, auth: Option<String>) -> Self {
+    pub fn new(
+        ip: impl Into<String>,
+        port: u16,
+        protocol: impl Into<String>,
+        auth: Option<String>,
+    ) -> Self {
         Key {
             ip: ip.into(),
             port,
@@ -46,8 +51,17 @@ impl Key {
         }
     }
 
+    /// IPv6 字面量必须加方括号，否则 `ip:port` 无法区分端口和地址本身。
+    pub fn host(&self) -> String {
+        if self.ip.contains(':') {
+            format!("[{}]", self.ip)
+        } else {
+            self.ip.clone()
+        }
+    }
+
     pub fn endpoint(&self) -> String {
-        format!("{}:{}", self.ip, self.port)
+        format!("{}:{}", self.host(), self.port)
     }
 
     fn scheme(&self) -> &str {
@@ -67,11 +81,11 @@ impl Key {
                     self.scheme(),
                     encode_userinfo(user),
                     encode_userinfo(pass),
-                    self.ip,
+                    self.host(),
                     self.port
                 )
             }
-            None => format!("{}://{}:{}", self.scheme(), self.ip, self.port),
+            None => format!("{}://{}:{}", self.scheme(), self.host(), self.port),
         }
     }
 
@@ -102,4 +116,25 @@ fn encode_userinfo(input: &str) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ipv6_is_bracketed_in_urls() {
+        let key = Key::new("2001:db8::1", 1080, "socks5", None);
+        assert_eq!(key.host(), "[2001:db8::1]");
+        assert_eq!(key.endpoint(), "[2001:db8::1]:1080");
+        assert_eq!(key.proxy_url(), "socks5://[2001:db8::1]:1080");
+        assert_eq!(key.txt_line(), "socks5://[2001:db8::1]:1080");
+    }
+
+    #[test]
+    fn ipv6_with_auth_round_trips() {
+        let key = Key::new("2001:db8::1", 8080, "http", Some("u:p".to_string()));
+        assert_eq!(key.proxy_url(), "http://u:p@[2001:db8::1]:8080");
+        assert_eq!(Key::parse(&key.wire()).unwrap(), key);
+    }
 }

@@ -20,7 +20,10 @@ export default {
       body: JSON.stringify({ ref: env.BRANCH }),
     });
 
-    console.log("dispatch ->", res.status, await res.text());
+    const body = await res.text();
+    console.log("dispatch ->", res.status, body);
+    // 抛错让 Cloudflare 的 cron 日志标红，不然失败是完全静默的。
+    if (!res.ok) throw new Error("dispatch failed: " + res.status + " " + body);
   },
 
   async fetch() {

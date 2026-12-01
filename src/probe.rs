@@ -61,7 +61,9 @@ pub const SITES: &[Judge] = &[
         url: "http://captive.apple.com/hotspot-detect.html",
         region: Region::Global,
         proof: Proof::HttpContent,
-        expect: Expect::StartsWith("<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>"),
+        expect: Expect::StartsWith(
+            "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>",
+        ),
     },
     Judge {
         id: "firefox",
@@ -248,7 +250,17 @@ pub async fn tcp_connect(ip: &str, port: u16, timeout: Duration) -> Option<Durat
     }
 }
 
-pub async fn tcp_pass(keys: &[Key], concurrency: usize, timeout: Duration) -> Vec<Key> {
+pub async fn tcp_pass<F>(
+    keys: &[Key],
+    concurrency: usize,
+    timeout: Duration,
+    mut on_progress: F,
+) -> Vec<Key>
+where
+    F: FnMut(usize, usize),
+{
+    let total = keys.len();
+    let mut done = 0usize;
     let mut out = Vec::new();
     let mut stream = futures::stream::iter(keys.iter().cloned())
         .map(|key| async move {
@@ -261,6 +273,8 @@ pub async fn tcp_pass(keys: &[Key], concurrency: usize, timeout: Duration) -> Ve
         .buffer_unordered(concurrency.max(1));
 
     while let Some(item) = stream.next().await {
+        done += 1;
+        on_progress(done, total);
         if let Some(key) = item {
             out.push(key);
         }
@@ -269,12 +283,18 @@ pub async fn tcp_pass(keys: &[Key], concurrency: usize, timeout: Duration) -> Ve
 }
 
 /// 阶段 2：对 TCP 存活者做完整检测。
-pub async fn full_pass(
+pub async fn full_pass<F>(
     keys: &[Key],
     concurrency: usize,
     egress: Option<&str>,
-) -> Vec<ProbeResult> {
+    mut on_progress: F,
+) -> Vec<ProbeResult>
+where
+    F: FnMut(usize, usize),
+{
     let egress = egress.map(|s| s.to_string());
+    let total = keys.len();
+    let mut done = 0usize;
     let mut out = Vec::new();
 
     let mut stream = futures::stream::iter(keys.iter().cloned())
@@ -288,6 +308,8 @@ pub async fn full_pass(
         .buffer_unordered(concurrency.max(1));
 
     while let Some(item) = stream.next().await {
+        done += 1;
+        on_progress(done, total);
         out.push(item);
     }
     out
@@ -297,9 +319,10 @@ pub async fn probe_one(key: &Key, egress: Option<&str>) -> Probe {
     let proxy = match reqwest::Proxy::all(key.proxy_url()) {
         Ok(p) => p,
         Err(e) => {
-            let mut probe = Probe::default();
-            probe.error = Some(format!("proxy: {e}"));
-            return probe;
+            return Probe {
+                error: Some(format!("proxy: {e}")),
+                ..Default::default()
+            };
         }
     };
 
@@ -315,9 +338,10 @@ pub async fn probe_one(key: &Key, egress: Option<&str>) -> Probe {
     {
         Ok(c) => c,
         Err(e) => {
-            let mut probe = Probe::default();
-            probe.error = Some(format!("client: {e}"));
-            return probe;
+            return Probe {
+                error: Some(format!("client: {e}")),
+                ..Default::default()
+            };
         }
     };
 
@@ -352,7 +376,9 @@ fn site_order(key: &Key) -> Vec<usize> {
         hash = hash.wrapping_mul(16_777_619);
     }
     let start = (hash as usize) % SITES.len();
-    (0..SITES.len()).map(|i| (start + i) % SITES.len()).collect()
+    (0..SITES.len())
+        .map(|i| (start + i) % SITES.len())
+        .collect()
 }
 
 struct JudgeOutcome {
@@ -395,9 +421,11 @@ async fn probe_judge(client: &reqwest::Client, index: usize) -> JudgeOutcome {
                     };
                     if matched {
                         out.ok = true;
-                        out.ms = elapsed.as_millis() as u32;
+                        // 亚毫秒响应记为 1ms：0 在产物里表示"没有数据"，不能拿来当真实延时。
+                        out.ms = (elapsed.as_millis() as u32).max(1);
                     } else {
-                        out.error = Some(format!("{}: status {} content mismatch", judge.id, status));
+                        out.error =
+                            Some(format!("{}: status {} content mismatch", judge.id, status));
                     }
                 }
                 Err(e) => out.error = Some(format!("{}: body {}", judge.id, err_kind(&e))),
@@ -586,7 +614,11 @@ fn parse_echo(json: &Value, egress: Option<&str>) -> Option<EchoInfo> {
         .get("origin")
         .and_then(|v| v.as_str())
         .map(|s| s.to_string())
-        .or_else(|| json.get("ip").and_then(|v| v.as_str()).map(|s| s.to_string()))?;
+        .or_else(|| {
+            json.get("ip")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+        })?;
 
     let exit_ip = origin.split(',').next().unwrap_or("").trim().to_string();
     if exit_ip.is_empty() {
