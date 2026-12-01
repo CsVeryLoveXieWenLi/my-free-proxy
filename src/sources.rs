@@ -95,7 +95,7 @@ pub async fn fetch_all(
         stats.push(stat);
     }
 
-    stats.sort_by(|a, b| b.count.cmp(&a.count));
+    stats.sort_by_key(|s| std::cmp::Reverse(s.count));
 
     FetchResult { proxies, stats }
 }
@@ -136,8 +136,12 @@ async fn fetch_one(
             Err(err) => {
                 last_error = err;
                 if attempt < 2 {
-                    tokio::time::sleep(Duration::from_millis(if attempt == 0 { 800 } else { 2500 }))
-                        .await;
+                    tokio::time::sleep(Duration::from_millis(if attempt == 0 {
+                        800
+                    } else {
+                        2500
+                    }))
+                    .await;
                 }
             }
         }

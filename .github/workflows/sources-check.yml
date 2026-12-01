@@ -25,4 +25,8 @@ jobs:
           node-version: "22"
 
       - name: Check sources
-        run: node scripts/check-sources.mjs --concurrency 8 --timeout 90 | tail -40
+        shell: bash
+        # 没有 pipefail 时退出码取的是 tail 的，源全挂也会显示成功。
+        run: |
+          set -o pipefail
+          node scripts/check-sources.mjs --concurrency 8 --timeout 90 | tail -40

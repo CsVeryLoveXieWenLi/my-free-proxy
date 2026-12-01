@@ -7,7 +7,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::model::Key;
-use crate::probe::{Probe, ProbeResult};
+use crate::probe::{Probe, ProbeResult, SITES};
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct Record {
@@ -51,7 +51,14 @@ impl State {
                 // 站点集合变过（比如新增了 judge）时，旧记录里的站点结果对不上，
                 // 直接丢掉探测详情、只保留历史计数，下一轮重新测。
                 if let Some(probe) = &stored.rec.probe {
-                    if probe.sites.len() != crate::probe::SITES.len() {
+                    // 只比数量不够：站点改名/换序但数量不变时，旧结果会错配到新站点上。
+                    let stale = probe.sites.len() != SITES.len()
+                        || probe
+                            .sites
+                            .iter()
+                            .zip(SITES.iter())
+                            .any(|(site, judge)| site.site != judge.id);
+                    if stale {
                         stored.rec.probe = None;
                     }
                 }
@@ -103,21 +110,43 @@ impl State {
             });
             rec.checks += 1;
             match hit {
-                Some(result) if result.probe.alive => {
-                    rec.ok += 1;
-                    rec.streak += 1;
-                    rec.last_seen = now;
-                    rec.probe = Some(result.probe.clone());
-                }
                 Some(result) => {
-                    rec.streak = 0;
-                    rec.probe = Some(result.probe.clone());
+                    let mut probe = result.probe.clone();
+                    // ip-api / 回显端点经常偶发失败。一次没测到就把历史国家/匿名/出口 IP
+                    // 全丢掉，会让"位置"列和评分每小时闪一次，所以缺失时沿用上一轮的值。
+                    if let Some(prev) = rec.probe.take() {
+                        Self::carry_over(&prev, &mut probe);
+                    }
+                    if probe.alive {
+                        rec.ok += 1;
+                        rec.streak += 1;
+                        rec.last_seen = now;
+                    } else {
+                        rec.streak = 0;
+                    }
+                    rec.probe = Some(probe);
                 }
                 None => {
                     rec.streak = 0;
                     rec.probe = None;
                 }
             }
+        }
+    }
+
+    /// 新探测到的东西优先，缺的部分用上一轮补齐。
+    fn carry_over(prev: &Probe, next: &mut Probe) {
+        if next.geo.is_none() {
+            next.geo = prev.geo.clone();
+        }
+        if next.anon == "unknown" && prev.anon != "unknown" {
+            next.anon.clone_from(&prev.anon);
+        }
+        if next.exit_ip.is_none() {
+            next.exit_ip.clone_from(&prev.exit_ip);
+        }
+        if next.leaks.is_empty() {
+            next.leaks.clone_from(&prev.leaks);
         }
     }
 

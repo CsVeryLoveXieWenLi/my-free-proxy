@@ -100,8 +100,8 @@ struct Args {
     /// 单轮最多探测多少个候选
     #[arg(long, default_value_t = 240000)]
     max_candidates: usize,
-    /// 单个上游源最多采纳多少条（几 MB 的大列表动辄 20 万行）
-    #[arg(long, default_value_t = 300000)]
+    /// 单个上游源最多采纳多少条（rix4uni 单文件约 30.7 万行，留一点余量）
+    #[arg(long, default_value_t = 400000)]
     per_source_cap: usize,
     /// 上游去重后的总池子上限，超过就不再并入（控制内存）
     #[arg(long, default_value_t = 1000000)]
@@ -118,6 +118,9 @@ struct Args {
     /// 上游列表拉取并发（大列表吃带宽，别开太大）
     #[arg(long, default_value_t = 6)]
     source_concurrency: usize,
+    /// 只拉上游、选候选并打印统计，不做探测也不写产物
+    #[arg(long, default_value_t = false)]
+    dry_run: bool,
 }
 
 fn now() -> i64 {
@@ -127,23 +130,31 @@ fn now() -> i64 {
         .as_secs() as i64
 }
 
+/// 统一日志前缀：[  123.4s] ...，长跑时能看出卡在哪个阶段。
+fn stamp(started: Instant) -> String {
+    format!("{:>7.1}s", started.elapsed().as_secs_f64())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let args = Args::parse();
     let started = Instant::now();
-    std::fs::create_dir_all(&args.out)?;
 
     let mut state = state::State::load(&args.state)?;
-    eprintln!("state loaded: {} records", state.map.len());
+    eprintln!(
+        "[{}] state loaded: {} records",
+        stamp(started),
+        state.map.len()
+    );
 
     let egress = probe::direct_egress_ip().await;
     match &egress {
-        Some(ip) => eprintln!("egress ip: {ip}"),
-        None => eprintln!("egress ip: unknown"),
+        Some(ip) => eprintln!("[{}] egress ip: {ip}", stamp(started)),
+        None => eprintln!("[{}] egress ip: unknown", stamp(started)),
     }
 
     let cfgs = sources::load_config(&args.sources)?;
-    eprintln!("fetching {} sources...", cfgs.len());
+    eprintln!("[{}] fetching {} sources...", stamp(started), cfgs.len());
     let sources::FetchResult { proxies, stats } = sources::fetch_all(
         &cfgs,
         args.source_concurrency,
@@ -151,12 +162,18 @@ async fn main() -> Result<()> {
         args.max_upstream,
     )
     .await;
+    let failed_sources = stats.iter().filter(|s| s.error.is_some()).count();
     for stat in &stats {
         match &stat.error {
             Some(err) => eprintln!("  [fail] {:<26} {err}", stat.name),
             None => eprintln!("  [ok]   {:<26} {}", stat.name, stat.count),
         }
     }
+    eprintln!(
+        "[{}] sources done: {} ok, {failed_sources} failed",
+        stamp(started),
+        stats.len() - failed_sources
+    );
 
     let now_ts = now();
     let grace = args.grace_days * 86_400;
@@ -171,7 +188,8 @@ async fn main() -> Result<()> {
 
     // 百万级上游时这里不能 clone：直接把集合搬进 Vec
     let upstream_total = proxies.len();
-    let mut pool: Vec<Key> = Vec::with_capacity(upstream_total + extra.len());
+    let grace_extra = extra.len();
+    let mut pool: Vec<Key> = Vec::with_capacity(upstream_total + grace_extra);
     pool.extend(proxies);
     pool.extend(extra);
 
@@ -188,38 +206,90 @@ async fn main() -> Result<()> {
     let candidates = select_candidates(pool, &state, cap, seed);
 
     for key in &candidates {
-        state.map.entry(key.clone()).or_insert_with(|| state::Record {
-            first_seen: now_ts,
-            last_seen: now_ts,
-            ..Default::default()
-        });
+        state
+            .map
+            .entry(key.clone())
+            .or_insert_with(|| state::Record {
+                first_seen: now_ts,
+                last_seen: now_ts,
+                ..Default::default()
+            });
     }
 
     eprintln!(
-        "upstream unique: {}, candidates: {} (cap {cap})",
-        upstream_total,
-        candidates.len()
+        "[{}] upstream unique: {upstream_total}, candidates: {} (cap {cap}), grace extra: {}",
+        stamp(started),
+        candidates.len(),
+        grace_extra
     );
 
+    if args.dry_run {
+        eprintln!("[{}] dry run: 不探测、不写产物", stamp(started));
+        return Ok(());
+    }
+
     let phase1 = Instant::now();
+    let mut last_report = 0usize;
     let alive_tcp = probe::tcp_pass(
         &candidates,
         args.concurrency,
         Duration::from_millis(args.tcp_timeout_ms),
+        |done, total| {
+            if done == total || done - last_report >= 5_000 {
+                last_report = done;
+                let secs = phase1.elapsed().as_secs_f64().max(0.001);
+                let rate = done as f64 / secs;
+                let pct = done as f64 * 100.0 / total.max(1) as f64;
+                let eta = if done < total {
+                    (total - done) as f64 / rate
+                } else {
+                    0.0
+                };
+                eprintln!(
+                    "[{}] tcp {done}/{total} ({pct:.1}%) {rate:.0}/s eta {eta:.0}s",
+                    stamp(started)
+                );
+            }
+        },
     )
     .await;
     eprintln!(
-        "tcp alive: {} / {} ({:.1}s)",
+        "[{}] tcp alive: {} / {} ({:.1}s)",
+        stamp(started),
         alive_tcp.len(),
         candidates.len(),
         phase1.elapsed().as_secs_f64()
     );
 
     let phase2 = Instant::now();
-    let results = probe::full_pass(&alive_tcp, args.probe_concurrency, egress.as_deref()).await;
+    let mut last_report = 0usize;
+    let results = probe::full_pass(
+        &alive_tcp,
+        args.probe_concurrency,
+        egress.as_deref(),
+        |done, total| {
+            if done == total || done - last_report >= 1_000 {
+                last_report = done;
+                let secs = phase2.elapsed().as_secs_f64().max(0.001);
+                let rate = done as f64 / secs;
+                let pct = done as f64 * 100.0 / total.max(1) as f64;
+                let eta = if done < total {
+                    (total - done) as f64 / rate
+                } else {
+                    0.0
+                };
+                eprintln!(
+                    "[{}] probe {done}/{total} ({pct:.1}%) {rate:.0}/s eta {eta:.0}s",
+                    stamp(started)
+                );
+            }
+        },
+    )
+    .await;
     let alive = results.iter().filter(|r| r.probe.alive).count();
     eprintln!(
-        "full probe: {alive} alive / {} ({:.1}s)",
+        "[{}] full probe: {alive} alive / {} ({:.1}s)",
+        stamp(started),
         results.len(),
         phase2.elapsed().as_secs_f64()
     );
@@ -227,6 +297,11 @@ async fn main() -> Result<()> {
     state.apply(&candidates, &results, now_ts);
     state.prune(now_ts, args.grace_days);
     state.save(&args.state)?;
+    eprintln!(
+        "[{}] state saved: {} records",
+        stamp(started),
+        state.map.len()
+    );
 
     let rows = export::build_rows(&state, now_ts);
     let meta = export::Meta {
@@ -259,7 +334,8 @@ async fn main() -> Result<()> {
     export::write_all(&args.out, &rows, &meta)?;
 
     eprintln!(
-        "done: {} usable proxies, {} state records, {:.1}s total",
+        "[{}] done: {} usable proxies, {} state records, {:.1}s total",
+        stamp(started),
         rows.len(),
         state.map.len(),
         started.elapsed().as_secs_f64()

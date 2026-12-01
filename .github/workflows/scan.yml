@@ -63,6 +63,18 @@ jobs:
       - name: Build
         run: cargo build --release --locked
 
+      - name: Toolchain components
+        run: rustup component add clippy rustfmt
+
+      - name: Test
+        run: cargo test --release --locked
+
+      - name: Clippy
+        run: cargo clippy --release --all-targets --locked -- -D warnings
+
+      - name: Format
+        run: cargo fmt --check
+
       - name: Restore previous state
         uses: actions/checkout@v4
         continue-on-error: true
@@ -111,6 +123,10 @@ jobs:
   deploy:
     needs: scan
     runs-on: ubuntu-latest
+    # pages.yml 也会发布同一个 Pages 站点；共用一个并发组，避免互相覆盖/失败。
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

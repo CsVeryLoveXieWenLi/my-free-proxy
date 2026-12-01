@@ -19,13 +19,21 @@ pub struct Row {
     pub anon: String,
     pub country: Option<String>,
     pub region: Option<String>,
+    pub city: Option<String>,
     pub isp: Option<String>,
+    pub asn: Option<String>,
     pub http: bool,
     pub https: bool,
+    /// 是否成功建立过 TLS（含内容不匹配的情况）
+    pub tls_ok: bool,
+    /// TLS 握手失败且看起来像证书/中间人问题
+    pub mitm: bool,
     pub latency_ms: u32,
     pub sites_ok: u32,
     pub uptime: f32,
     pub checks: u32,
+    /// 连续存活轮数（state 里累计）
+    pub streak: u32,
     pub first_seen: i64,
     pub last_seen: i64,
     pub exit_ip: Option<String>,
@@ -39,15 +47,24 @@ fn anon_weight(anon: &str) -> f32 {
         "elite" => 1.0,
         "anonymous" => 0.7,
         "transparent" => 0.3,
-        _ => 0.3,
+        // 测不到匿名等级是"缺数据"，不是"质量差"：给中性分，
+        // 否则大量拿不到回显的代理会被无条件压到榜尾。
+        _ => 0.5,
     }
 }
 
+/// 延时按对数归一：免费代理的延时中位数接近 2s，线性权重到 3s 就全归零了，
+/// 等于把这个维度扔掉。对数刻度能让 200ms / 1s / 3s 之间仍有区分度。
 fn latency_weight(ms: u32) -> f32 {
     if ms == 0 {
         return 0.0;
     }
-    (1.0 - (ms as f32 / 3000.0)).clamp(0.0, 1.0)
+    let lo = 50.0f32;
+    let hi = 6000.0f32;
+    if (ms as f32) <= lo {
+        return 1.0;
+    }
+    (1.0 - ((ms as f32 / lo).ln() / (hi / lo).ln())).clamp(0.0, 1.0)
 }
 
 pub fn build_rows(state: &State, _now: i64) -> Vec<Row> {
@@ -65,9 +82,12 @@ pub fn build_rows(state: &State, _now: i64) -> Vec<Row> {
             } else {
                 rec.ok as f32 / rec.checks as f32
             };
+            // 平滑后的存活率只用于评分：新代理只测过 1 次就拿到 100% 会虚高，
+            // 展示给用户的仍然是原始的 ok/checks。
+            let smoothed = (rec.ok as f32 + 1.0) / (rec.checks as f32 + 2.0);
             let sites_ok = probe.sites_ok();
             let ms = probe.median_latency();
-            let score = (uptime * 35.0
+            let score = (smoothed * 35.0
                 + anon_weight(&probe.anon) * 15.0
                 + (sites_ok as f32 / total_sites) * 30.0
                 + latency_weight(ms) * 20.0)
@@ -81,13 +101,18 @@ pub fn build_rows(state: &State, _now: i64) -> Vec<Row> {
                 anon: probe.anon.clone(),
                 country: probe.geo.as_ref().and_then(|g| g.country.clone()),
                 region: probe.geo.as_ref().and_then(|g| g.region.clone()),
+                city: probe.geo.as_ref().and_then(|g| g.city.clone()),
                 isp: probe.geo.as_ref().and_then(|g| g.isp.clone()),
+                asn: probe.geo.as_ref().and_then(|g| g.asn.clone()),
                 http: probe.http_ok,
                 https: probe.https_ok,
+                tls_ok: probe.tls_ok,
+                mitm: probe.mitm,
                 latency_ms: ms,
                 sites_ok,
                 uptime,
                 checks: rec.checks,
+                streak: rec.streak,
                 first_seen: rec.first_seen,
                 last_seen: rec.last_seen,
                 exit_ip: probe.exit_ip.clone(),
@@ -173,11 +198,13 @@ fn csv_escape(value: &str) -> String {
 fn write_csv(path: &str, rows: &[Row]) -> Result<()> {
     let mut file = std::fs::File::create(path)?;
     let mut header = String::from(
-        "ip,port,protocol,auth,anon,country,region,isp,http,https,latency_ms,sites_ok,uptime_pct,checks,first_seen,last_seen,exit_ip,score",
+        "ip,port,protocol,auth,anon,country,region,city,isp,asn,http,https,latency_ms,sites_ok,uptime_pct,checks,streak,tls_ok,mitm,first_seen,last_seen,exit_ip,score",
     );
     for site in SITES {
         header.push_str(&format!(",ok_{0},ms_{0}", site.id));
     }
+    // Excel 默认按本地代码页打开无 BOM 的 UTF-8，中文 ISP 会变乱码。
+    file.write_all(b"\xEF\xBB\xBF")?;
     writeln!(file, "{header}")?;
 
     for row in rows {
@@ -189,13 +216,18 @@ fn write_csv(path: &str, rows: &[Row]) -> Result<()> {
             row.anon.clone(),
             csv_escape(row.country.as_deref().unwrap_or("")),
             csv_escape(row.region.as_deref().unwrap_or("")),
+            csv_escape(row.city.as_deref().unwrap_or("")),
             csv_escape(row.isp.as_deref().unwrap_or("")),
+            csv_escape(row.asn.as_deref().unwrap_or("")),
             (row.http as u8).to_string(),
             (row.https as u8).to_string(),
             row.latency_ms.to_string(),
             row.sites_ok.to_string(),
             format!("{:.2}", row.uptime * 100.0),
             row.checks.to_string(),
+            row.streak.to_string(),
+            (row.tls_ok as u8).to_string(),
+            (row.mitm as u8).to_string(),
             row.first_seen.to_string(),
             row.last_seen.to_string(),
             csv_escape(row.exit_ip.as_deref().unwrap_or("")),
@@ -230,13 +262,18 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
             anon        TEXT    NOT NULL,
             country     TEXT,
             region      TEXT,
+            city        TEXT,
             isp         TEXT,
+            asn         TEXT,
             http        INTEGER NOT NULL,
             https       INTEGER NOT NULL,
             latency_ms  INTEGER NOT NULL,
             sites_ok    INTEGER NOT NULL,
             uptime      REAL    NOT NULL,
             checks      INTEGER NOT NULL,
+            streak      INTEGER NOT NULL,
+            tls_ok      INTEGER NOT NULL,
+            mitm        INTEGER NOT NULL,
             first_seen  INTEGER NOT NULL,
             last_seen   INTEGER NOT NULL,
             exit_ip     TEXT,
@@ -265,8 +302,8 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
     {
         let mut stmt = tx.prepare(
             "INSERT OR REPLACE INTO proxies
-             (ip, port, protocol, auth, anon, country, region, isp, http, https, latency_ms, sites_ok, uptime, checks, first_seen, last_seen, exit_ip, score)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+             (ip, port, protocol, auth, anon, country, region, city, isp, asn, http, https, latency_ms, sites_ok, uptime, checks, streak, tls_ok, mitm, first_seen, last_seen, exit_ip, score)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)",
         )?;
         for row in rows {
             stmt.execute(params![
@@ -277,13 +314,18 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
                 row.anon,
                 row.country.as_deref().unwrap_or(""),
                 row.region.as_deref().unwrap_or(""),
+                row.city.as_deref().unwrap_or(""),
                 row.isp.as_deref().unwrap_or(""),
+                row.asn.as_deref().unwrap_or(""),
                 row.http,
                 row.https,
                 row.latency_ms,
                 row.sites_ok,
                 row.uptime,
                 row.checks,
+                row.streak,
+                row.tls_ok,
+                row.mitm,
                 row.first_seen,
                 row.last_seen,
                 row.exit_ip.as_deref().unwrap_or(""),
@@ -315,11 +357,12 @@ fn write_db(path: &str, rows: &[Row]) -> Result<()> {
 }
 
 /// 给 GitHub Pages 用的列式索引：字段名一次，之后全是数组。
-/// 站点结果压成两个字符串列：位掩码 "1101000" 和逗号分隔的毫秒数。
+/// 站点结果压成两个字符串列：位掩码 "11010001101"（11 个站点）和逗号分隔的毫秒数。
 fn write_index(path: &str, rows: &[Row], meta: &Meta) -> Result<()> {
     let fields = [
-        "ip", "port", "protocol", "auth", "anon", "cc", "region", "isp", "http", "https", "ms",
-        "sites", "uptime", "checks", "age", "exit", "score", "okmask", "sms",
+        "ip", "port", "protocol", "auth", "anon", "cc", "region", "city", "isp", "asn", "http",
+        "https", "ms", "sites", "uptime", "checks", "age", "streak", "tls", "mitm", "exit",
+        "score", "okmask", "sms",
     ];
     let now = meta.generated;
     let data: Vec<Vec<serde_json::Value>> = rows
@@ -344,7 +387,9 @@ fn write_index(path: &str, rows: &[Row], meta: &Meta) -> Result<()> {
                 serde_json::Value::String(row.anon.clone()),
                 serde_json::Value::String(row.country.clone().unwrap_or_default()),
                 serde_json::Value::String(row.region.clone().unwrap_or_default()),
+                serde_json::Value::String(row.city.clone().unwrap_or_default()),
                 serde_json::Value::String(row.isp.clone().unwrap_or_default()),
+                serde_json::Value::String(row.asn.clone().unwrap_or_default()),
                 serde_json::json!(row.http as u8),
                 serde_json::json!(row.https as u8),
                 serde_json::json!(row.latency_ms),
@@ -352,6 +397,9 @@ fn write_index(path: &str, rows: &[Row], meta: &Meta) -> Result<()> {
                 serde_json::json!((row.uptime * 100.0).round() as u32),
                 serde_json::json!(row.checks),
                 serde_json::json!(((now - row.first_seen).max(0) / 86_400) as u32),
+                serde_json::json!(row.streak),
+                serde_json::json!(row.tls_ok as u8),
+                serde_json::json!(row.mitm as u8),
                 serde_json::Value::String(row.exit_ip.clone().unwrap_or_default()),
                 serde_json::json!(row.score),
                 serde_json::Value::String(okmask),

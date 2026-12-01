@@ -67,14 +67,28 @@ function normalizeProtocol(raw) {
   }
 }
 
+// 必须和 src/sources.rs 的 is_public 保持一致：
+// 排除私网/回环/链路本地/广播/组播/文档网段，但保留 CGNAT（Rust 端没有排除）。
 function isPublicV4(ip) {
   const p = ip.split(".").map(Number);
+  if (p.length !== 4 || p.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
   if (p[0] === 0 || p[0] >= 224) return false;
   if (p[0] === 10 || p[0] === 127) return false;
   if (p[0] === 169 && p[1] === 254) return false;
   if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return false;
   if (p[0] === 192 && p[1] === 168) return false;
-  if (p[0] === 100 && p[1] >= 64 && p[1] <= 127) return false; // CGNAT
+  if (p[0] === 192 && p[1] === 0 && p[2] === 2) return false;
+  if (p[0] === 198 && p[1] === 51 && p[2] === 100) return false;
+  if (p[0] === 203 && p[1] === 0 && p[2] === 113) return false;
+  return true;
+}
+
+function isPublicV6(ip) {
+  const s = ip.toLowerCase();
+  if (s === "::" || s === "::1") return false;
+  if (/^f[cd]/.test(s)) return false; // fc00::/7 唯一本地
+  if (/^fe[89ab]/.test(s)) return false; // fe80::/10 链路本地
+  if (/^ff/.test(s)) return false; // ff00::/8 组播
   return true;
 }
 
@@ -115,6 +129,7 @@ function parseOne(raw, defaultProtocol) {
   token = token.split("#")[0];
 
   const at = token.lastIndexOf("@");
+  const auth = at > 0 ? token.slice(0, at) : null;
   if (at > 0) token = token.slice(at + 1);
 
   const hp = splitHostPort(token);
@@ -123,12 +138,13 @@ function parseOne(raw, defaultProtocol) {
   const kind = net.isIP(hp.host);
   if (kind === 0) return null;
   if (kind === 4 && !isPublicV4(hp.host)) return null;
-  if (kind === 6 && /^(::1|fe80|fc|fd)/i.test(hp.host)) return null;
+  if (kind === 6 && !isPublicV6(hp.host)) return null;
 
   return {
     protocol: protocol || defaultProtocol,
     host: hp.host,
     port: hp.port,
+    auth,
   };
 }
 
@@ -146,7 +162,8 @@ function parseProxifly(body, cap) {
     const kind = net.isIP(e.ip);
     if (kind === 0) continue;
     if (kind === 4 && !isPublicV4(e.ip)) continue;
-    out.push({ protocol: normalizeProtocol(e.protocol), host: e.ip, port: Number(e.port) });
+    if (kind === 6 && !isPublicV6(e.ip)) continue;
+    out.push({ protocol: normalizeProtocol(e.protocol), host: e.ip, port: Number(e.port), auth: null });
   }
   return out;
 }
@@ -207,7 +224,7 @@ const rows = await pool(cfgs, CONCURRENCY, async (cfg) => {
   const r = await fetchOne(cfg);
   const ms = Date.now() - t0;
   if (r.error) return { cfg, ms, error: r.error };
-  const parsed = parseBody(r.body, cfg, 300000);
+  const parsed = parseBody(r.body, cfg, 400000);
   return { cfg, ms, code: r.code, bytes: r.bytes, parsed };
 });
 
@@ -223,7 +240,8 @@ for (const row of rows) {
   const ports = new Map();
   for (const p of row.parsed) {
     ports.set(p.port, (ports.get(p.port) || 0) + 1);
-    const key = p.host + ":" + p.port + ":" + p.protocol;
+    // 和 Rust 端一致：同一 ip:port:protocol 不同认证算两条记录
+    const key = (p.auth ? p.auth + "@" : "") + p.host + ":" + p.port + ":" + p.protocol;
     if (seen.has(key)) continue;
     seen.add(key);
     byProto[p.protocol] = (byProto[p.protocol] || 0) + 1;
