@@ -1,0 +1,698 @@
+{
+  "generated": 1796485608,
+  "duration_secs": 955,
+  "upstream_unique": 641690,
+  "candidates": 240000,
+  "tcp_alive": 79132,
+  "alive": 2342,
+  "sites": [
+    {
+      "id": "gstatic",
+      "region": "global"
+    },
+    {
+      "id": "apple",
+      "region": "global"
+    },
+    {
+      "id": "firefox",
+      "region": "global"
+    },
+    {
+      "id": "gstatic-tls",
+      "region": "global"
+    },
+    {
+      "id": "miui",
+      "region": "cn"
+    },
+    {
+      "id": "hicloud",
+      "region": "cn"
+    },
+    {
+      "id": "vivo",
+      "region": "cn"
+    },
+    {
+      "id": "baidu",
+      "region": "cn"
+    },
+    {
+      "id": "baidu-tls",
+      "region": "cn"
+    },
+    {
+      "id": "sina",
+      "region": "cn"
+    },
+    {
+      "id": "sina-tls",
+      "region": "cn"
+    }
+  ],
+  "sources": [
+    {
+      "name": "rix4uni/fresh",
+      "url": "https://raw.githubusercontent.com/rix4uni/fresh-proxy-list/main/proxylist.txt",
+      "count": 304739,
+      "error": null
+    },
+    {
+      "name": "fyvri/http",
+      "url": "https://raw.githubusercontent.com/fyvri/fresh-proxy-list/archive/storage/classic/http.txt",
+      "count": 243645,
+      "error": null
+    },
+    {
+      "name": "MADEVAL/http",
+      "url": "https://raw.githubusercontent.com/MADEVAL/free-proxy-list/main/http.txt",
+      "count": 186742,
+      "error": null
+    },
+    {
+      "name": "MADEVAL/socks5",
+      "url": "https://raw.githubusercontent.com/MADEVAL/free-proxy-list/main/socks5.txt",
+      "count": 177384,
+      "error": null
+    },
+    {
+      "name": "fyvri/socks5",
+      "url": "https://raw.githubusercontent.com/fyvri/fresh-proxy-list/archive/storage/classic/socks5.txt",
+      "count": 176155,
+      "error": null
+    },
+    {
+      "name": "MADEVAL/socks4",
+      "url": "https://raw.githubusercontent.com/MADEVAL/free-proxy-list/main/socks4.txt",
+      "count": 151769,
+      "error": null
+    },
+    {
+      "name": "fyvri/socks4",
+      "url": "https://raw.githubusercontent.com/fyvri/fresh-proxy-list/archive/storage/classic/socks4.txt",
+      "count": 151314,
+      "error": null
+    },
+    {
+      "name": "MuRongPIG/http",
+      "url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/http.txt",
+      "count": 101601,
+      "error": null
+    },
+    {
+      "name": "MuRongPIG/socks5",
+      "url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/socks5.txt",
+      "count": 100644,
+      "error": null
+    },
+    {
+      "name": "MuRongPIG/socks4",
+      "url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/socks4.txt",
+      "count": 89690,
+      "error": null
+    },
+    {
+      "name": "MADEVAL/https",
+      "url": "https://raw.githubusercontent.com/MADEVAL/free-proxy-list/main/https.txt",
+      "count": 67674,
+      "error": null
+    },
+    {
+      "name": "ErcinDedeoglu/http",
+      "url": "https://raw.githubusercontent.com/ErcinDedeoglu/proxies/main/proxies/http.txt",
+      "count": 65155,
+      "error": null
+    },
+    {
+      "name": "zevtyardt/http",
+      "url": "https://raw.githubusercontent.com/zevtyardt/proxy-list/main/http.txt",
+      "count": 64224,
+      "error": null
+    },
+    {
+      "name": "ErcinDedeoglu/socks5",
+      "url": "https://raw.githubusercontent.com/ErcinDedeoglu/proxies/main/proxies/socks5.txt",
+      "count": 28545,
+      "error": null
+    },
+    {
+      "name": "zevtyardt/socks5",
+      "url": "https://raw.githubusercontent.com/zevtyardt/proxy-list/main/socks5.txt",
+      "count": 23129,
+      "error": null
+    },
+    {
+      "name": "ErcinDedeoglu/socks4",
+      "url": "https://raw.githubusercontent.com/ErcinDedeoglu/proxies/main/proxies/socks4.txt",
+      "count": 22443,
+      "error": null
+    },
+    {
+      "name": "zevtyardt/socks4",
+      "url": "https://raw.githubusercontent.com/zevtyardt/proxy-list/main/socks4.txt",
+      "count": 21536,
+      "error": null
+    },
+    {
+      "name": "proxifly/all-mixed",
+      "url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/all/data.txt",
+      "count": 11720,
+      "error": null
+    },
+    {
+      "name": "proxifly/all-json",
+      "url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/all/data.json",
+      "count": 11720,
+      "error": null
+    },
+    {
+      "name": "openproxylist/socks5",
+      "url": "https://openproxylist.xyz/socks5.txt",
+      "count": 8727,
+      "error": null
+    },
+    {
+      "name": "Vann-Dev/socks5",
+      "url": "https://raw.githubusercontent.com/Vann-Dev/proxy-list/main/proxies/socks5.txt",
+      "count": 7761,
+      "error": null
+    },
+    {
+      "name": "Vann-Dev/http",
+      "url": "https://raw.githubusercontent.com/Vann-Dev/proxy-list/main/proxies/http.txt",
+      "count": 7736,
+      "error": null
+    },
+    {
+      "name": "hookzof/socks5",
+      "url": "https://raw.githubusercontent.com/hookzof/socks5_list/master/proxy.txt",
+      "count": 6014,
+      "error": null
+    },
+    {
+      "name": "proxifly/socks5",
+      "url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks5/data.txt",
+      "count": 6014,
+      "error": null
+    },
+    {
+      "name": "Anonym0usWork1221/socks5",
+      "url": "https://raw.githubusercontent.com/Anonym0usWork1221/Free-Proxies/main/proxy_files/socks5_proxies.txt",
+      "count": 5607,
+      "error": null
+    },
+    {
+      "name": "openproxylist/http",
+      "url": "https://openproxylist.xyz/http.txt",
+      "count": 5439,
+      "error": null
+    },
+    {
+      "name": "Anonym0usWork1221/http",
+      "url": "https://raw.githubusercontent.com/Anonym0usWork1221/Free-Proxies/main/proxy_files/http_proxies.txt",
+      "count": 5417,
+      "error": null
+    },
+    {
+      "name": "openproxylist/socks4",
+      "url": "https://openproxylist.xyz/socks4.txt",
+      "count": 5268,
+      "error": null
+    },
+    {
+      "name": "proxifly/http",
+      "url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt",
+      "count": 4249,
+      "error": null
+    },
+    {
+      "name": "Argh94/http",
+      "url": "https://raw.githubusercontent.com/Argh94/Proxy-List/main/HTTP.txt",
+      "count": 3684,
+      "error": null
+    },
+    {
+      "name": "B4RC0DE-TM/http",
+      "url": "https://raw.githubusercontent.com/B4RC0DE-TM/proxy-list/main/HTTP.txt",
+      "count": 3184,
+      "error": null
+    },
+    {
+      "name": "Vann-Dev/socks4",
+      "url": "https://raw.githubusercontent.com/Vann-Dev/proxy-list/main/proxies/socks4.txt",
+      "count": 3129,
+      "error": null
+    },
+    {
+      "name": "TheSpeedX/http",
+      "url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
+      "count": 2064,
+      "error": null
+    },
+    {
+      "name": "TheSpeedX/socks4",
+      "url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks4.txt",
+      "count": 2039,
+      "error": null
+    },
+    {
+      "name": "FusionProxies/http",
+      "url": "https://raw.githubusercontent.com/FusionProxies/free-proxy-list/main/proxies/http.txt",
+      "count": 2013,
+      "error": null
+    },
+    {
+      "name": "jetkai/http",
+      "url": "https://raw.githubusercontent.com/jetkai/proxy-list/main/online-proxies/txt/proxies-http.txt",
+      "count": 1801,
+      "error": null
+    },
+    {
+      "name": "Dahono/http",
+      "url": "https://raw.githubusercontent.com/Dahono-com/free-proxy-list/main/proxies/http.txt",
+      "count": 1769,
+      "error": null
+    },
+    {
+      "name": "TheSpeedX/socks5",
+      "url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks5.txt",
+      "count": 1727,
+      "error": null
+    },
+    {
+      "name": "hproxy/http",
+      "url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/http.txt",
+      "count": 1659,
+      "error": null
+    },
+    {
+      "name": "jetkai/socks4",
+      "url": "https://raw.githubusercontent.com/jetkai/proxy-list/main/online-proxies/txt/proxies-socks4.txt",
+      "count": 1603,
+      "error": null
+    },
+    {
+      "name": "MrMarble/https",
+      "url": "https://raw.githubusercontent.com/MrMarble/proxy-list/main/https.txt",
+      "count": 1465,
+      "error": null
+    },
+    {
+      "name": "monosans/all-mixed",
+      "url": "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/all.txt",
+      "count": 1249,
+      "error": null
+    },
+    {
+      "name": "iplocate/all-mixed",
+      "url": "https://raw.githubusercontent.com/iplocate/free-proxy-list/main/all-proxies.txt",
+      "count": 1148,
+      "error": null
+    },
+    {
+      "name": "B4RC0DE-TM/socks4",
+      "url": "https://raw.githubusercontent.com/B4RC0DE-TM/proxy-list/main/SOCKS4.txt",
+      "count": 1004,
+      "error": null
+    },
+    {
+      "name": "Argh94/socks5",
+      "url": "https://raw.githubusercontent.com/Argh94/Proxy-List/main/SOCKS5.txt",
+      "count": 1000,
+      "error": null
+    },
+    {
+      "name": "zloi-user/https",
+      "url": "https://raw.githubusercontent.com/zloi-user/hideip.me/main/https.txt",
+      "count": 895,
+      "error": null
+    },
+    {
+      "name": "proxifly/https",
+      "url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/https/data.txt",
+      "count": 881,
+      "error": null
+    },
+    {
+      "name": "monosans/http",
+      "url": "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt",
+      "count": 751,
+      "error": null
+    },
+    {
+      "name": "FusionProxies/socks5",
+      "url": "https://raw.githubusercontent.com/FusionProxies/free-proxy-list/main/proxies/socks5.txt",
+      "count": 723,
+      "error": null
+    },
+    {
+      "name": "FusionProxies/socks4",
+      "url": "https://raw.githubusercontent.com/FusionProxies/free-proxy-list/main/proxies/socks4.txt",
+      "count": 664,
+      "error": null
+    },
+    {
+      "name": "mmpx12/socks4",
+      "url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/socks4.txt",
+      "count": 661,
+      "error": null
+    },
+    {
+      "name": "Dahono/socks4",
+      "url": "https://raw.githubusercontent.com/Dahono-com/free-proxy-list/main/proxies/socks4.txt",
+      "count": 606,
+      "error": null
+    },
+    {
+      "name": "proxyscrape/http",
+      "url": "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=10000&country=all",
+      "count": 605,
+      "error": null
+    },
+    {
+      "name": "6yyn/http",
+      "url": "https://raw.githubusercontent.com/6yyn/free-proxy-list/main/proxies.txt",
+      "count": 599,
+      "error": null
+    },
+    {
+      "name": "proxifly/socks4",
+      "url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks4/data.txt",
+      "count": 576,
+      "error": null
+    },
+    {
+      "name": "proxyscrape/http-v4",
+      "url": "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=http&proxy_format=protocolipport&format=text",
+      "count": 565,
+      "error": null
+    },
+    {
+      "name": "Anonym0usWork1221/socks4",
+      "url": "https://raw.githubusercontent.com/Anonym0usWork1221/Free-Proxies/main/proxy_files/socks4_proxies.txt",
+      "count": 565,
+      "error": null
+    },
+    {
+      "name": "rdavydov/http",
+      "url": "https://raw.githubusercontent.com/rdavydov/proxy-list/main/proxies/http.txt",
+      "count": 554,
+      "error": null
+    },
+    {
+      "name": "mmpx12/http",
+      "url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/http.txt",
+      "count": 530,
+      "error": null
+    },
+    {
+      "name": "vakhov/fresh",
+      "url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/http.txt",
+      "count": 528,
+      "error": null
+    },
+    {
+      "name": "hproxy/socks4",
+      "url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/socks4.txt",
+      "count": 505,
+      "error": null
+    },
+    {
+      "name": "adasd223/http",
+      "url": "https://raw.githubusercontent.com/adasd223/free-proxy-api-list/main/http.txt",
+      "count": 500,
+      "error": null
+    },
+    {
+      "name": "adasd223/socks5",
+      "url": "https://raw.githubusercontent.com/adasd223/free-proxy-api-list/main/socks5.txt",
+      "count": 500,
+      "error": null
+    },
+    {
+      "name": "proxmint/socks4",
+      "url": "https://raw.githubusercontent.com/proxmint/free-proxy-list/main/proxies/socks4.txt",
+      "count": 448,
+      "error": null
+    },
+    {
+      "name": "VPSLab/http",
+      "url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/http_all.txt",
+      "count": 429,
+      "error": null
+    },
+    {
+      "name": "jetkai/socks5",
+      "url": "https://raw.githubusercontent.com/jetkai/proxy-list/main/online-proxies/txt/proxies-socks5.txt",
+      "count": 405,
+      "error": null
+    },
+    {
+      "name": "Argh94/socks4",
+      "url": "https://raw.githubusercontent.com/Argh94/Proxy-List/main/SOCKS4.txt",
+      "count": 404,
+      "error": null
+    },
+    {
+      "name": "clarketm/raw",
+      "url": "https://raw.githubusercontent.com/clarketm/proxy-list/master/proxy-list-raw.txt",
+      "count": 400,
+      "error": null
+    },
+    {
+      "name": "maximilianfeix/all-mixed",
+      "url": "https://raw.githubusercontent.com/maximilianfeix/free-proxy-list/main/all.txt",
+      "count": 391,
+      "error": null
+    },
+    {
+      "name": "Dahono/socks5",
+      "url": "https://raw.githubusercontent.com/Dahono-com/free-proxy-list/main/proxies/socks5.txt",
+      "count": 382,
+      "error": null
+    },
+    {
+      "name": "proxmint/http",
+      "url": "https://raw.githubusercontent.com/proxmint/free-proxy-list/main/proxies/http.txt",
+      "count": 370,
+      "error": null
+    },
+    {
+      "name": "hproxy/socks5",
+      "url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/socks5.txt",
+      "count": 360,
+      "error": null
+    },
+    {
+      "name": "monosans/socks4",
+      "url": "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks4.txt",
+      "count": 358,
+      "error": null
+    },
+    {
+      "name": "proxyscrape/socks5-v4",
+      "url": "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=socks5&proxy_format=protocolipport&format=text",
+      "count": 345,
+      "error": null
+    },
+    {
+      "name": "adasd223/socks4",
+      "url": "https://raw.githubusercontent.com/adasd223/free-proxy-api-list/main/socks4.txt",
+      "count": 345,
+      "error": null
+    },
+    {
+      "name": "ALIILAPRO/http",
+      "url": "https://raw.githubusercontent.com/ALIILAPRO/Proxy/main/http.txt",
+      "count": 305,
+      "error": null
+    },
+    {
+      "name": "proxyscrape/socks5",
+      "url": "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks5&timeout=10000&country=all",
+      "count": 280,
+      "error": null
+    },
+    {
+      "name": "mmpx12/socks5",
+      "url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/socks5.txt",
+      "count": 279,
+      "error": null
+    },
+    {
+      "name": "B4RC0DE-TM/socks5",
+      "url": "https://raw.githubusercontent.com/B4RC0DE-TM/proxy-list/main/SOCKS5.txt",
+      "count": 257,
+      "error": null
+    },
+    {
+      "name": "ALIILAPRO/socks5",
+      "url": "https://raw.githubusercontent.com/ALIILAPRO/Proxy/main/socks5.txt",
+      "count": 256,
+      "error": null
+    },
+    {
+      "name": "MrMarble/http",
+      "url": "https://raw.githubusercontent.com/MrMarble/proxy-list/main/http.txt",
+      "count": 238,
+      "error": null
+    },
+    {
+      "name": "VPSLab/socks5",
+      "url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/socks5_all.txt",
+      "count": 234,
+      "error": null
+    },
+    {
+      "name": "zloi-user/socks4",
+      "url": "https://raw.githubusercontent.com/zloi-user/hideip.me/main/socks4.txt",
+      "count": 206,
+      "error": null
+    },
+    {
+      "name": "ALIILAPRO/socks4",
+      "url": "https://raw.githubusercontent.com/ALIILAPRO/Proxy/main/socks4.txt",
+      "count": 195,
+      "error": null
+    },
+    {
+      "name": "VPSLab/socks4",
+      "url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/socks4_all.txt",
+      "count": 174,
+      "error": null
+    },
+    {
+      "name": "proxyscrape/socks4-v4",
+      "url": "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=socks4&proxy_format=protocolipport&format=text",
+      "count": 170,
+      "error": null
+    },
+    {
+      "name": "proxmint/socks5",
+      "url": "https://raw.githubusercontent.com/proxmint/free-proxy-list/main/proxies/socks5.txt",
+      "count": 170,
+      "error": null
+    },
+    {
+      "name": "vakhov/socks4",
+      "url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/socks4.txt",
+      "count": 168,
+      "error": null
+    },
+    {
+      "name": "proxyscrape/socks4",
+      "url": "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks4&timeout=10000&country=all",
+      "count": 166,
+      "error": null
+    },
+    {
+      "name": "roosterkid/socks4",
+      "url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/SOCKS4_RAW.txt",
+      "count": 150,
+      "error": null
+    },
+    {
+      "name": "zloi-user/http",
+      "url": "https://raw.githubusercontent.com/zloi-user/hideip.me/main/http.txt",
+      "count": 145,
+      "error": null
+    },
+    {
+      "name": "Thordata/all-http",
+      "url": "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/proxies/all.txt",
+      "count": 143,
+      "error": null
+    },
+    {
+      "name": "monosans/socks5",
+      "url": "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks5.txt",
+      "count": 140,
+      "error": null
+    },
+    {
+      "name": "maximilianfeix/socks5",
+      "url": "https://raw.githubusercontent.com/maximilianfeix/free-proxy-list/main/socks5.txt",
+      "count": 104,
+      "error": null
+    },
+    {
+      "name": "MrMarble/socks4",
+      "url": "https://raw.githubusercontent.com/MrMarble/proxy-list/main/socks4.txt",
+      "count": 102,
+      "error": null
+    },
+    {
+      "name": "proxy-list.download/http",
+      "url": "https://www.proxy-list.download/api/v1/get?type=http",
+      "count": 90,
+      "error": null
+    },
+    {
+      "name": "pld/https",
+      "url": "https://www.proxy-list.download/api/v1/get?type=https",
+      "count": 90,
+      "error": null
+    },
+    {
+      "name": "zloi-user/socks5",
+      "url": "https://raw.githubusercontent.com/zloi-user/hideip.me/main/socks5.txt",
+      "count": 82,
+      "error": null
+    },
+    {
+      "name": "roosterkid/https",
+      "url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/HTTPS_RAW.txt",
+      "count": 80,
+      "error": null
+    },
+    {
+      "name": "prxchk/http",
+      "url": "https://raw.githubusercontent.com/prxchk/proxy-list/main/http.txt",
+      "count": 58,
+      "error": null
+    },
+    {
+      "name": "MrMarble/socks5",
+      "url": "https://raw.githubusercontent.com/MrMarble/proxy-list/main/socks5.txt",
+      "count": 41,
+      "error": null
+    },
+    {
+      "name": "ShiftyTR/http",
+      "url": "https://raw.githubusercontent.com/ShiftyTR/Proxy-List/master/http.txt",
+      "count": 40,
+      "error": null
+    },
+    {
+      "name": "prxchk/socks4",
+      "url": "https://raw.githubusercontent.com/prxchk/proxy-list/main/socks4.txt",
+      "count": 32,
+      "error": null
+    },
+    {
+      "name": "vakhov/socks5",
+      "url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/socks5.txt",
+      "count": 21,
+      "error": null
+    },
+    {
+      "name": "prxchk/socks5",
+      "url": "https://raw.githubusercontent.com/prxchk/proxy-list/main/socks5.txt",
+      "count": 10,
+      "error": null
+    },
+    {
+      "name": "pld/socks5",
+      "url": "https://www.proxy-list.download/api/v1/get?type=socks5",
+      "count": 0,
+      "error": "status 429"
+    },
+    {
+      "name": "pld/socks4",
+      "url": "https://www.proxy-list.download/api/v1/get?type=socks4",
+      "count": 0,
+      "error": "status 429"
+    }
+  ]
+}
